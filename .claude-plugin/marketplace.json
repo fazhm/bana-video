@@ -1,0 +1,17 @@
+{
+  "name": "bana-video",
+  "owner": {
+    "name": "Bana",
+    "url": "https://www.banavideo.ai"
+  },
+  "metadata": {
+    "description": "Bana Video for Claude Code: edit and generate on your Bana Video timeline."
+  },
+  "plugins": [
+    {
+      "name": "bana",
+      "source": "./plugins/bana",
+      "description": "Edit your Bana Video timeline, generate media, cut shorts and export from Claude Code, through the app's MCP server. Adds /bana and the bana-generate skill."
+    }
+  ]
+}

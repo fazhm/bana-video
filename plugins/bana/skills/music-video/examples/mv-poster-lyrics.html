@@ -1,0 +1,111 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="UTF-8">
+<!-- M/V poster-lyrics layer (track v2: above the ground, BELOW the character so the character overlaps the words).
+     Render: render_scene { engine: "hyperframes", params: { aspect_ratio: "16:9", duration_seconds: SCENE.length, transparent: true, finish: "print", motion_blur: true } }
+     Fill in SCENE only. Times are TIMELINE seconds (from read_transcript / find_beats); the page subtracts SCENE.start.
+     PREVIEW = true paints a paper ground and a stand-in character for drafts — set it false before render_scene. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900">
+<script src="gsap.min.js"></script>
+<script src="hf-kit.js"></script>
+<style>
+  :root { --paper: #dfded7; --navy: #3d4675; --pink: #e3409e; --orange: #e8743f; --mustard: #e8b23a; --teal: #2f9e8f; --cream: #f4f0e6; }
+  html, body { margin: 0; background: transparent; }
+  #root { position: relative; width: 100%; height: 100%; overflow: hidden; }
+  .word { position: absolute; inset: 0; }
+  .poster { position: absolute; white-space: nowrap; font-family: "Archivo", "Anton", sans-serif; font-variation-settings: 'wdth' 68, 'wght' 900; text-transform: uppercase; line-height: .86; letter-spacing: -0.01em; }
+  .soft { position: absolute; max-width: 28%; line-height: 1.05; font-family: "Instrument Serif", serif; font-style: italic; color: var(--navy); } /* wraps inside its third, never under the character */
+  #preview { position: absolute; inset: 0; background: var(--paper); }
+  #standin { position: absolute; left: 50%; bottom: -40px; width: 520px; height: 820px; margin-left: -260px; border-radius: 260px 260px 40px 40px; background: var(--navy); opacity: .9; z-index: 5; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-width="1920" data-height="1080" data-duration="10">
+</div>
+<script>
+// ────────────────────────────── fill this in ──────────────────────────────
+const PREVIEW = false
+const SCENE = {
+  start: 23.54,          // timeline second this scene is placed at (a bar line)
+  length: 10,            // seconds (≤ 30); also the render's duration_seconds
+  bpm: 144,
+  // one entry per poster moment; `at` = the sung onset of the first syllable (timeline s); it holds until the next entry
+  // style: slam | stack | split | bleed | soft     pos: where the type sits so the character can overlap it
+  words: [
+    { at: 23.54, text: 'P(DOOM)', style: 'slam', ink: 'orange', shadow: 'navy', pos: 'bottom' },
+    { at: 25.21, text: 'I SEE|SPARKS|OF YOU', style: 'stack', ink: 'pink', shadow: 'navy', pos: 'left' },
+    { at: 27.71, text: 'DIS|OBEY', style: 'split', ink: 'navy', shadow: 'pink', pos: 'middle' },
+    { at: 29.38, text: 'ROOM', style: 'bleed', ink: 'pink', shadow: 'navy', pos: 'right' },
+    { at: 31.04, text: 'with your gentle eyes', style: 'soft', pos: 'left' },
+    { at: 32.71, text: 'SHOW', style: 'slam', ink: 'navy', shadow: 'orange', pos: 'middle' }
+  ]
+}
+// ──────────────────────────────────────────────────────────────────────────
+
+gsap.defaults({ force3D: true })
+const root = document.getElementById('root')
+const tl = gsap.timeline({ paused: true })
+const INK = (n) => getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim() || n
+const local = (t) => Math.max(0, +(t - SCENE.start).toFixed(4))
+const B = 60 / SCENE.bpm
+
+if (PREVIEW) {
+  root.insertAdjacentHTML('afterbegin', '<div id="preview"></div>')
+  root.insertAdjacentHTML('beforeend', '<div id="standin"></div>')
+}
+
+SCENE.words.forEach((w, i) => {
+  const t0 = local(w.at)
+  const t1 = i + 1 < SCENE.words.length ? local(SCENE.words[i + 1].at) : SCENE.length
+  // each moment is a plain full-frame layer shown only in its window (made in script, so not a .clip: the timeline owns its visibility)
+  const clip = document.createElement('div')
+  clip.className = 'word'
+  root.appendChild(clip)
+  gsap.set(clip, { visibility: 'hidden' })
+  tl.set(clip, { visibility: 'visible' }, t0)
+  if (t1 < SCENE.length) tl.set(clip, { visibility: 'hidden' }, t1)
+  const shadow = w.shadow ? `${Math.round(0.035 * 160)}px ${Math.round(0.035 * 160)}px 0 ${INK(w.shadow)}` : 'none'
+  const make = (text, css) => { const e = document.createElement('div'); e.className = 'poster'; e.textContent = text; Object.assign(e.style, { color: INK(w.ink || 'navy'), textShadow: shadow }, css); clip.appendChild(e); return e }
+  const hold = t1 - t0
+
+  if (w.style === 'slam') {
+    // one huge word across the band the character will overlap; letters land in a fast stagger, then drift
+    const top = w.pos === 'bottom' ? '58%' : w.pos === 'top' ? '6%' : '30%'
+    const e = make(w.text, { left: '0', right: '0', top, textAlign: 'center', fontSize: '340px' })
+    HFKit.chars(tl, e, t0, { duration: 0.22, stagger: 0.025, from: { y: 160, scale: 1.25, opacity: 0 }, ease: 'back.out(1.6)' })
+    tl.fromTo(e, { scale: 1 }, { scale: 1.04, duration: hold, ease: 'none', immediateRender: false }, t0)
+  } else if (w.style === 'stack') {
+    // lines stack down the left third, one per beat, each rising from its mask
+    w.text.split('|').forEach((line, k) => {
+      const e = make(line, { left: '7%', top: `${14 + k * 22}%`, fontSize: '190px' })
+      HFKit.maskReveal(tl, e, t0 + k * B, { duration: 0.28, from: 'bottom' })
+    })
+  } else if (w.style === 'split') {
+    // two halves slide in from the sides and stop short, leaving the centre for the character
+    const [a, b] = w.text.split('|')
+    const L = make(a, { right: '58%', top: '34%', fontSize: '300px' })
+    const R = make(b, { left: '58%', top: '34%', fontSize: '300px' })
+    tl.fromTo(L, { x: -700 }, { x: 0, duration: 0.24, ease: 'expo.out' }, t0)
+    tl.fromTo(R, { x: 700 }, { x: 0, duration: 0.24, ease: 'expo.out' }, t0 + B / 2)
+    tl.to([L, R], { x: (k) => (k ? 18 : -18), duration: hold - 0.3, ease: 'none' }, t0 + 0.3)
+  } else if (w.style === 'bleed') {
+    // bigger than the frame, cropped by the edge, sliding slowly the whole hold
+    const e = make(w.text, { top: '8%', fontSize: '720px', ...(w.pos === 'right' ? { left: '42%' } : { right: '42%' }) })
+    tl.fromTo(e, { x: w.pos === 'right' ? 260 : -260, opacity: 0 }, { x: 0, opacity: 1, duration: 0.2, ease: 'expo.out' }, t0)
+    tl.to(e, { x: w.pos === 'right' ? -120 : 120, duration: hold - 0.2, ease: 'none' }, t0 + 0.2)
+  } else if (w.style === 'soft') {
+    // the quiet line: italic serif beside the character, words appearing one after another
+    const e = document.createElement('div'); e.className = 'soft'; clip.appendChild(e)
+    Object.assign(e.style, { fontSize: '96px', top: '46%', ...(w.pos === 'right' ? { right: '7%' } : { left: '7%' }) })
+    e.innerHTML = w.text.split(' ').map((x) => `<span style="display:inline-block;margin-right:.22em">${x}</span>`).join('')
+    const spans = [...e.children]
+    spans.forEach((s, k) => tl.fromTo(s, { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.3, ease: 'power3.out' }, t0 + k * (Math.min(hold * 0.7, spans.length * B) / spans.length)))
+  }
+})
+
+tl.to({}, { duration: 0.01 }, SCENE.length - 0.01)
+window.__timelines['main'] = tl
+</script>
+</body>
+</html>

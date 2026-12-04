@@ -1,6 +1,6 @@
 ---
-name: bana-generate
-description: "Generate video, images, audio or motion graphics in Bana Video through the Bana MCP tools generate_media and edit_graphic. Use whenever the user asks to make, generate, animate, extend or restyle media in Bana. Every prompt is shown to the user and approved in chat before any run starts, because Bana's own confirmation only shows the price and the first 80 characters."
+name: generate
+description: "Generate video, images, audio or motion graphics in Bana Video through its MCP tools (generate_media, edit_graphic). Use whenever the user asks to make, generate, animate, extend or restyle media in Bana. Every prompt is shown to the user and approved in chat before any run starts, because Bana's own confirmation only shows the price and the first 80 characters."
 ---
 
 # Generating media in Bana Video
@@ -30,7 +30,7 @@ This applies to every kind of generation: video, image, music, sound effects, vo
 
    Then end your turn and wait. Do not call the tool in the same turn.
 7. **Act on the answer.**
-   - Yes, go, run it: call the tool with the text exactly as shown. One run per ask; no extra takes or variations. If the tool answers with a `confirm_token` instead of running (Bana's approve-in-chat mode), the user's yes to your review already covers that exact call: call it again with the same arguments plus the token. Anything different needs a new review.
+   - Yes, go, run it: call the tool with the text exactly as shown. One run per ask; no extra takes or variations.
    - A change: revise, show the full review again, and wait again. Even a one-word change gets a fresh review.
    - No: stop. Do not retry the same call.
 8. **Report the result.** Give the asset ids and where they landed (the Media Library). Place a result on the timeline with `insert` only when the user asked for it there.

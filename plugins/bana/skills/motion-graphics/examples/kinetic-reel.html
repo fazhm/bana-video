@@ -1,0 +1,387 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="UTF-8">
+<!-- Kinetic reel: 15s, 1920×1080, 128 BPM, 8 bars. Render with motion_blur: true.
+     Through-line: the red dot. Every chapter is one bar; every cut is on a bar line. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900">
+<script src="gsap.min.js"></script>
+<script src="MorphSVGPlugin.min.js"></script>
+<script src="DrawSVGPlugin.min.js"></script>
+<script src="ScrambleTextPlugin.min.js"></script>
+<script src="hf-kit.js"></script>
+<style>
+  :root { --ink: #0f0f11; --paper: #f2efe7; --red: #f04b3a; --blue: #302ff7; --mustard: #efc743; --lime: #e3ff46; }
+  html, body { margin: 0; background: var(--ink); }
+  #root { position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--ink); }
+  .fill { position: absolute; inset: 0; }
+  .center { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+  .mono { font-family: "JetBrains Mono", ui-monospace, monospace; text-transform: uppercase; letter-spacing: 0.14em; }
+
+  /* HUD — spans every cut; its colour flips with the ground */
+  #hud { position: absolute; inset: 0; z-index: 40; pointer-events: none; color: var(--paper); font-size: 15px; }
+  #hud .tick { position: absolute; width: 22px; height: 22px; border-color: currentColor; border-style: solid; border-width: 0; }
+  #hud .tl { top: 48px; left: 48px; border-top-width: 2px; border-left-width: 2px; }
+  #hud .tr { top: 48px; right: 48px; border-top-width: 2px; border-right-width: 2px; }
+  #hud .bl { bottom: 48px; left: 48px; border-bottom-width: 2px; border-left-width: 2px; }
+  #hud .br { bottom: 48px; right: 48px; border-bottom-width: 2px; border-right-width: 2px; }
+  #hud .lab { position: absolute; white-space: nowrap; }
+  #hud b { font-weight: 700; }
+  #hud .dim { opacity: 0.55; margin-left: 2.2em; }
+  #hud .sq { display: inline-block; width: 11px; height: 11px; border: 1.5px solid currentColor; margin-right: 5px; vertical-align: -1px; box-sizing: border-box; }
+  #hud .sq.on { background: currentColor; }
+  #prog { position: absolute; left: 48px; bottom: 40px; width: 560px; height: 1.5px; background: currentColor; transform-origin: left; opacity: 0.8; }
+
+  /* 01 genesis */
+  .dot { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; background: var(--red); }
+  #disc { position: absolute; left: 50%; top: 50%; width: 300px; height: 300px; margin: -150px 0 0 -150px; border-radius: 50%; background: var(--red); }
+  #genRing { position: absolute; left: 50%; top: 50%; width: 420px; height: 420px; margin: -210px 0 0 -210px; border-radius: 50%; border: 1.5px dashed rgba(242,239,231,.35); }
+
+  /* 02 type */
+  #cam { display: inline-block; transform-origin: 0% 0%; }
+  .line { display: block; white-space: nowrap; font-family: "Archivo", sans-serif; font-variation-settings: 'wdth' 118, 'wght' 900; font-size: 176px; line-height: 0.9; color: var(--ink); }
+  .word { display: inline-block; position: relative; margin-right: 0.18em; }
+  .corner { position: absolute; width: 34px; height: 34px; border: 0 solid var(--ink); }
+  .c1 { left: -26px; top: -10px; border-top-width: 6px; border-left-width: 6px; }
+  .c2 { right: -26px; top: -10px; border-top-width: 6px; border-right-width: 6px; }
+  .c3 { left: -26px; bottom: -14px; border-bottom-width: 6px; border-left-width: 6px; }
+  .c4 { right: -26px; bottom: -14px; border-bottom-width: 6px; border-right-width: 6px; }
+  .period { color: var(--paper); }
+  #underline { position: absolute; left: 200px; bottom: 210px; width: 760px; height: 10px; background: var(--ink); }
+
+  /* 03 form */
+  #rotor { position: absolute; left: 50%; top: 50%; width: 460px; height: 460px; margin: -230px 0 0 -230px; }
+  #gizmo { position: absolute; inset: 0; border: 1.5px solid rgba(242,239,231,.55); }
+  #gizmo i { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border: 1.5px solid rgba(242,239,231,.8); background: var(--ink); }
+  #shape { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .sat { position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: var(--paper); }
+  #readout { position: absolute; left: calc(50% + 280px); top: calc(50% - 230px); color: var(--paper); font-size: 15px; line-height: 1.7; opacity: .8; }
+
+  /* 04–05 field / depth */
+  #field { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #fieldLabel { position: absolute; left: 96px; bottom: 120px; font-size: 15px; }
+
+  /* 06 line */
+  #ribbon { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .burst { position: absolute; width: 4px; height: 34px; margin: -17px 0 0 -2px; background: var(--ink); border-radius: 2px; }
+
+  /* 07 orbit */
+  #rings { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #rings text { font-family: "Archivo", sans-serif; font-variation-settings: 'wdth' 125, 'wght' 800; fill: var(--paper); text-transform: uppercase; }
+  #orbitDot { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; background: var(--red); }
+
+  /* 08 end */
+  #mark { font-family: "Fraunces", serif; font-weight: 800; font-size: 250px; line-height: 1; color: var(--ink); letter-spacing: -0.02em; white-space: nowrap; }
+  #markDot { display: inline-block; width: 0.17em; height: 0.17em; border-radius: 50%; background: var(--red); margin-left: 0.04em; }
+  #lockup { display: flex; flex-direction: column; align-items: center; }
+  #sub { margin-top: 26px; font-size: 22px; font-weight: 700; letter-spacing: 0.42em; color: var(--ink); }
+  #meta { margin-top: 26px; font-size: 14px; color: var(--ink); opacity: .55; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-width="1920" data-height="1080" data-duration="15">
+
+  <!-- 01 GENESIS · bar 1 · ink -->
+  <div class="clip" data-start="0" data-duration="1.875">
+    <div class="fill" style="background:var(--ink)"></div>
+    <div id="genRing"></div>
+    <div id="dots"></div>
+    <div id="disc"></div>
+  </div>
+
+  <!-- 02 TYPE · bar 2 · red -->
+  <div class="clip" data-start="1.875" data-duration="1.875">
+    <div class="fill" style="background:var(--red)"></div>
+    <div class="center">
+      <div id="cam">
+        <span class="line"><span class="word" id="wMake">MAKE</span><span class="word" id="wEvery">EVERY<i class="corner c1"></i><i class="corner c2"></i><i class="corner c3"></i><i class="corner c4"></i></span></span>
+        <span class="line"><span class="word" id="wBeat">BEAT</span><span class="word" id="wCount">COUNT<span class="period">.</span></span></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 03 FORM · bar 3 · ink -->
+  <div class="clip" data-start="3.75" data-duration="1.875">
+    <div class="fill" style="background:var(--ink)"></div>
+    <div id="sats"></div>
+    <div id="rotor">
+      <div id="gizmo"></div>
+      <svg id="shape" viewBox="-130 -130 260 260"><path id="morph" fill="#f04b3a" d="M0,-100 C55,-100 100,-55 100,0 C100,55 55,100 0,100 C-55,100 -100,55 -100,0 C-100,-55 -55,-100 0,-100Z"/></svg>
+    </div>
+    <div id="readout" class="mono"></div>
+  </div>
+
+  <!-- 04 FIELD · bar 4 · paper,  05 DEPTH · bar 5 · blue -->
+  <div class="clip" data-start="5.625" data-duration="1.875"><div class="fill" style="background:var(--paper)"></div></div>
+  <div class="clip" data-start="7.5" data-duration="1.875"><div class="fill" style="background:var(--blue)"></div></div>
+  <div class="clip" data-start="5.625" data-duration="3.75">
+    <canvas id="field" width="1920" height="1080"></canvas>
+    <div id="fieldLabel" class="mono"></div>
+  </div>
+
+  <!-- 06 LINE · bar 6 · mustard -->
+  <div class="clip" data-start="9.375" data-duration="1.875">
+    <div class="fill" style="background:var(--mustard)"></div>
+    <svg id="ribbon" viewBox="0 0 1920 1080"></svg>
+    <div id="bursts"></div>
+  </div>
+
+  <!-- 07 ORBIT · bar 7 · ink -->
+  <div class="clip" data-start="11.25" data-duration="1.875">
+    <div class="fill" style="background:var(--ink)"></div>
+    <svg id="rings" viewBox="0 0 1920 1080"></svg>
+    <div id="orbitDot"></div>
+  </div>
+
+  <!-- 08 END · bar 8 · paper -->
+  <div class="clip" data-start="13.125" data-duration="1.875">
+    <div class="fill" style="background:var(--paper)"></div>
+    <div class="center">
+      <div id="lockup">
+        <div id="mark"><span id="markWord">Bana</span><span id="markDot"></span></div>
+        <div id="sub" class="mono">Motion Study 01</div>
+        <div id="meta" class="mono">8 bars · 128 BPM · 450 frames · written in code</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HUD over everything -->
+  <div id="hud" class="mono">
+    <i class="tick tl"></i><i class="tick tr"></i><i class="tick bl"></i><i class="tick br"></i>
+    <div class="lab" style="top:56px;left:96px"><b>BANA</b><span class="dim">Motion study — 2026</span></div>
+    <div class="lab" id="chapter" style="top:56px;right:96px;font-weight:700"></div>
+    <div class="lab" style="bottom:56px;left:96px"><b id="tc">00:00:00:00</b><span class="dim">30 FPS</span></div>
+    <div id="prog"></div>
+    <div class="lab" style="bottom:56px;right:96px"><span class="dim" style="margin:0 2em 0 0">128 BPM</span><span id="sqs"></span><b id="bar">BAR 1/8</b></div>
+  </div>
+</div>
+
+<script>
+gsap.registerPlugin(MorphSVGPlugin, DrawSVGPlugin, ScrambleTextPlugin)
+gsap.defaults({ force3D: true })
+const S = 15, BPM = 128, B = 60 / BPM
+const beat = (n) => n * B
+const $ = (id) => document.getElementById(id)
+const tl = gsap.timeline({ paused: true })
+const C = { ink: '#0f0f11', paper: '#f2efe7', red: '#f04b3a', blue: '#302ff7', mustard: '#efc743' }
+
+// ── HUD: one clock paints the timecode, beat squares, bar, chapter and colour ──
+const CHAPTERS = ['01 — Genesis', '02 — Type', '03 — Form', '04 — Field', '05 — Depth', '06 — Line', '07 — Orbit', '08 — End']
+const HUD_INK = [C.paper, C.ink, C.paper, C.ink, C.paper, C.ink, C.paper, C.ink]
+for (let i = 0; i < 4; i++) $('sqs').insertAdjacentHTML('beforeend', '<i class="sq"></i>')
+const sqs = [...document.querySelectorAll('#sqs .sq')]
+const pad = (n) => String(n).padStart(2, '0')
+const hudClock = { t: 0 }
+const paintHud = () => {
+  const t = hudClock.t, f = Math.floor(t * 30), b = Math.floor(t / B + 1e-6), bar = Math.min(7, Math.floor(b / 4))
+  $('tc').textContent = `00:${pad(Math.floor(f / 1800))}:${pad(Math.floor(f / 30) % 60)}:${pad(f % 30)}`
+  sqs.forEach((s, i) => s.classList.toggle('on', i === b % 4))
+  $('bar').textContent = `BAR ${bar + 1}/8`
+  $('chapter').textContent = CHAPTERS[bar]
+  $('hud').style.color = HUD_INK[bar]
+}
+paintHud()
+tl.to(hudClock, { t: S, duration: S, ease: 'none', onUpdate: paintHud }, 0)
+tl.fromTo('#prog', { scaleX: 0 }, { scaleX: 1, duration: S, ease: 'none' }, 0)
+tl.from('#hud .tick', { scale: 0, duration: 0.4, ease: 'expo.out', stagger: 0.05 }, 0)
+tl.from('#hud .lab', { opacity: 0, duration: 0.25, ease: 'none', stagger: 0.05 }, 0.15)
+
+// ── 01 GENESIS: one dot → two → ring of 5 → ring of 8 → merges into a disc, a step per beat ──
+const dots = Array.from({ length: 8 }, () => { const d = document.createElement('div'); d.className = 'dot'; $('dots').appendChild(d); return d })
+const ring = (n, r, i) => ({ x: Math.cos((i / n) * Math.PI * 2 - Math.PI / 2) * r, y: Math.sin((i / n) * Math.PI * 2 - Math.PI / 2) * r })
+tl.fromTo(dots, { scale: 0, x: 0, y: 0 }, { scale: (i) => (i === 0 ? 1 : 0), duration: 0.3, ease: 'back.out(2.2)' }, beat(0.5))
+const steps = [
+  { at: 1, n: 2, pos: (i) => ({ x: i === 0 ? -60 : 60, y: 0 }) },
+  { at: 2, n: 5, pos: (i) => ring(5, 95, i) },
+  { at: 3, n: 8, pos: (i) => ring(8, 150, i) }
+]
+for (const s of steps) {
+  dots.forEach((d, i) => {
+    const on = i < s.n, p = on ? s.pos(i) : { x: 0, y: 0 }
+    tl.to(d, { x: p.x, y: p.y, scale: on ? 1 : 0, duration: 0.32, ease: 'back.out(1.6)' }, beat(s.at) - 0.06 + i * 0.012)
+  })
+}
+tl.fromTo('#genRing', { scale: 0.3, opacity: 0, rotation: 0 }, { scale: 1, opacity: 1, rotation: 40, duration: beat(2.5), ease: 'power2.out' }, beat(1.5))
+// anticipation: the ring swells, then everything collapses into one disc on the "and" of 3
+tl.to(dots, { x: (i) => ring(8, 175, i).x, y: (i) => ring(8, 175, i).y, duration: 0.12, ease: 'power2.out' }, beat(3.5) - 0.12)
+tl.to(dots, { x: 0, y: 0, scale: 0.4, duration: 0.18, ease: 'expo.in' }, beat(3.5))
+tl.to('#genRing', { scale: 0.2, opacity: 0, duration: 0.18, ease: 'expo.in' }, beat(3.5))
+tl.fromTo('#disc', { scale: 0 }, { scale: 1, duration: 0.3, ease: 'back.out(1.8)' }, beat(3.5) + 0.16)
+tl.to('#disc', { scale: 1.06, duration: beat(4) - beat(3.5) - 0.46, ease: 'none' }, beat(3.5) + 0.46)
+
+// ── 02 TYPE: slam, letters on an arc, brackets snap, the camera re-frames on each beat ──
+const T2 = beat(4)
+tl.set('#cam', { scale: 1.55, xPercent: 20, yPercent: 26 }, T2)
+tl.fromTo('#wMake', { x: -900, scaleX: 1.7 }, { x: 0, scaleX: 1, duration: 0.22, ease: 'expo.out' }, T2)
+tl.set(['#wEvery', '#wBeat', '#wCount'], { opacity: 0 }, T2)
+tl.to('#cam', { scale: 1.15, xPercent: 4, yPercent: 14, duration: 0.18, ease: 'power3.inOut' }, beat(5) - 0.14)
+tl.set('#wEvery', { opacity: 1 }, beat(5) - 0.02)
+HFKit.chars(tl, wrapText($('wEvery')), beat(5) - 0.02, { duration: 0.34, stagger: 0.035, from: { y: -150, x: 70, rotate: -28, opacity: 0 }, ease: 'back.out(1.7)' })
+tl.fromTo('#wEvery .corner', { scale: 0, x: (i) => [-30, 30, -30, 30][i], y: (i) => [-30, -30, 30, 30][i] }, { scale: 1, x: 0, y: 0, duration: 0.2, ease: 'expo.out', stagger: 0.02 }, beat(5.5))
+tl.to('#cam', { scale: 1, xPercent: 0, yPercent: 0, duration: 0.18, ease: 'power3.inOut' }, beat(6) - 0.14)
+tl.set('#wBeat', { opacity: 1 }, beat(6) - 0.02)
+HFKit.maskReveal(tl, $('wBeat'), beat(6) - 0.02, { duration: 0.26, from: 'bottom' })
+tl.set('#wCount', { opacity: 1 }, beat(7) - 0.04)
+HFKit.chars(tl, wrapText($('wCount')), beat(7) - 0.04, { duration: 0.24, stagger: 0.03, from: { x: 220, scaleX: 2.2, opacity: 0 } })
+tl.to('#cam', { scale: 1.025, duration: beat(8) - beat(7) - 0.3, ease: 'none' }, beat(7) + 0.3)
+
+// the word's text node as its own span, so chars() splits only the letters (keeps corners / period)
+function wrapText(word) {
+  const node = [...word.childNodes].find((n) => n.nodeType === 3)
+  const span = document.createElement('span')
+  span.textContent = node.textContent
+  word.replaceChild(span, node)
+  return span
+}
+
+// ── 03 FORM: one shape morphs on every beat inside a rotating gizmo, satellites follow ──
+const T3 = beat(8)
+;[[0, 0], [50, 0], [100, 0], [100, 50], [100, 100], [50, 100], [0, 100], [0, 50]].forEach(([x, y]) => $('gizmo').insertAdjacentHTML('beforeend', `<i style="left:${x}%;top:${y}%"></i>`))
+const flower = (() => { const p = []; for (let i = 0; i <= 96; i++) { const a = (i / 96) * Math.PI * 2, r = 86 + 20 * Math.cos(a * 6); p.push(`${(Math.cos(a - Math.PI / 2) * r).toFixed(1)},${(Math.sin(a - Math.PI / 2) * r).toFixed(1)}`) } return 'M' + p.join(' L') + 'Z' })()
+const SHAPES = [
+  { at: 9, d: 'M-62,-92 L62,-92 C80,-92 92,-80 92,-62 L92,62 C92,80 80,92 62,92 L-62,92 C-80,92 -92,80 -92,62 L-92,-62 C-92,-80 -80,-92 -62,-92Z', fill: C.blue, rot: 75, name: 'Square' },
+  { at: 10, d: 'M0,-104 C8,-104 14,-99 18,-92 L98,56 C104,68 96,82 82,82 L-82,82 C-96,82 -104,68 -98,56 L-18,-92 C-14,-99 -8,-104 0,-104Z', fill: C.mustard, rot: 160, name: 'Triangle' },
+  { at: 11, d: flower, fill: C.red, rot: 232, name: 'Flower' }
+]
+const SAT_N = 12
+const sats = Array.from({ length: SAT_N }, (_, i) => { const s = document.createElement('div'); s.className = 'sat'; $('sats').appendChild(s); return s })
+tl.fromTo('#rotor', { scale: 0.62, rotation: -20 }, { scale: 1, rotation: 0, duration: 0.3, ease: 'back.out(1.5)' }, T3)
+tl.from('#gizmo', { opacity: 0, scale: 1.2, duration: 0.25, ease: 'expo.out' }, T3 + 0.05)
+sats.forEach((s, i) => tl.fromTo(s, { x: 0, y: 0, scale: 0 }, { x: ring(SAT_N, 330, i).x, y: ring(SAT_N, 330, i).y, scale: 1, duration: 0.4, ease: 'expo.out' }, T3 + 0.08 + i * 0.015))
+tl.to('#sats', { rotation: 60, duration: beat(4), ease: 'none' }, T3)
+for (const sh of SHAPES) {
+  tl.to('#morph', { morphSVG: sh.d, fill: sh.fill, duration: 0.34, ease: 'expo.inOut' }, beat(sh.at) - 0.17)
+  tl.to('#rotor', { rotation: sh.rot, duration: 0.42, ease: 'expo.inOut' }, beat(sh.at) - 0.21)
+  // satellites squash on each beat, staggered round the ring
+  tl.to(sats, { scale: sh.name === 'Flower' ? 0.55 : 1.45, duration: 0.14, ease: 'power2.out', stagger: 0.012, yoyo: true, repeat: 1 }, beat(sh.at) - 0.07)
+}
+const shapeAt = (t) => (t < beat(9) ? 'Circle' : t < beat(10) ? 'Square' : t < beat(11) ? 'Triangle' : 'Flower')
+const formClock = { t: T3 }
+tl.to(formClock, { t: beat(12), duration: beat(4), ease: 'none', onUpdate: () => {
+  const r = gsap.getProperty('#rotor', 'rotation')
+  $('readout').innerHTML = `Rot ${String(r.toFixed(1)).padStart(5, '0')}°<br>Shape · ${shapeAt(formClock.t)}<br>Pts · ${shapeAt(formClock.t) === 'Flower' ? 96 : 24}`
+} }, T3)
+tl.to('#rotor', { scale: 0.08, rotation: '+=120', duration: 0.18, ease: 'expo.in' }, beat(12) - 0.18)
+
+// ── 04–05 FIELD → DEPTH: 576 points, a seeded pure function of time: grid → ripple → tilt → sphere → torus → cube ──
+const cv = $('field'), ctx = cv.getContext('2d')
+const GX = 32, GY = 18, N = GX * GY
+const T4 = beat(12), T5 = beat(16), T5end = beat(20)
+const grid = [], sphere = [], torus = [], cube = []
+for (let j = 0; j < GY; j++) for (let i = 0; i < GX; i++) {
+  grid.push([(i - (GX - 1) / 2) * 60, (j - (GY - 1) / 2) * 60, 0])
+  const u = (i / GX) * Math.PI * 2, v = (j / GY) * Math.PI * 2
+  torus.push([(300 + 110 * Math.cos(v)) * Math.cos(u), 110 * Math.sin(v), (300 + 110 * Math.cos(v)) * Math.sin(u)])
+}
+for (let k = 0; k < N; k++) {
+  const y = 1 - (2 * (k + 0.5)) / N, r = Math.sqrt(1 - y * y), a = k * 2.399963
+  sphere.push([Math.cos(a) * r * 340, y * 340, Math.sin(a) * r * 340])
+  const e = Math.floor(k / 48), s = (k % 48) / 47 * 2 - 1, h = 250
+  const E = [[s, -1, -1], [s, 1, -1], [s, -1, 1], [s, 1, 1], [-1, s, -1], [1, s, -1], [-1, s, 1], [1, s, 1], [-1, -1, s], [1, -1, s], [-1, 1, s], [1, 1, s]][e]
+  cube.push([E[0] * h, E[1] * h, E[2] * h])
+}
+const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2)
+const span = (t, a, d) => ease((t - a) / d)
+const lerp3 = (a, b, m) => [a[0] + (b[0] - a[0]) * m, a[1] + (b[1] - a[1]) * m, a[2] + (b[2] - a[2]) * m]
+function drawField(t) {
+  ctx.clearRect(0, 0, 1920, 1080)
+  const onBlue = t >= T5
+  const tilt = span(t, beat(14.5), beat(1.5)) * 1.05 * (1 - span(t, T5, beat(1)))
+  const spin = onBlue ? (t - T5) * 0.9 : 0
+  const ripple = (k, p) => { // two ripples, from centre on beats 12.5 and 14
+    let g = 0
+    for (const at of [beat(12.5), beat(14)]) { if (t < at) continue; const front = (t - at) * 1100, d = Math.hypot(p[0], p[1]); g = Math.max(g, Math.exp(-Math.pow((d - front) / 70, 2))) }
+    return g
+  }
+  const mS = span(t, T5, beat(1.2)), mT = span(t, beat(17.5), beat(1)), mC = span(t, beat(18.75), beat(0.9))
+  const lineAlpha = span(t, beat(19.4), beat(0.4))
+  const proj = []
+  for (let k = 0; k < N; k++) {
+    const stag = (k % GX) / GX * 0.25
+    let p = grid[k]
+    if (onBlue) {
+      const m1 = Math.min(1, Math.max(0, mS * 1.25 - stag)), m2 = Math.min(1, Math.max(0, mT * 1.25 - stag)), m3 = Math.min(1, Math.max(0, mC * 1.25 - stag))
+      p = lerp3(lerp3(lerp3(grid[k], sphere[k], m1), torus[k], m2), cube[k], m3)
+    }
+    // rotate: tilt about X (the floor), spin about Y
+    let [x, y, z] = p
+    const cy = Math.cos(spin), sy = Math.sin(spin); [x, z] = [x * cy + z * sy, -x * sy + z * cy]
+    const ax = onBlue ? 1.05 + (0.35 - 1.05) * mS : tilt, cx = Math.cos(ax), sx = Math.sin(ax); [y, z] = [y * cx - z * sx, y * sx + z * cx]
+    const f = 1100 / (1100 + z)
+    const g = onBlue ? 0 : ripple(k, grid[k])
+    proj.push({ x: 960 + x * f, y: 540 + y * f + (onBlue ? 120 * (1 - mS) : tilt * 120), r: (3.2 + g * 6) * f, g, z })
+  }
+  if (lineAlpha > 0) { // the cube's edges draw as lines once the points arrive
+    ctx.strokeStyle = `rgba(242,239,231,${0.85 * lineAlpha})`; ctx.lineWidth = 2
+    for (let e = 0; e < 12; e++) { const a = proj[e * 48], b = proj[e * 48 + 47]; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(a.x + (b.x - a.x) * lineAlpha, a.y + (b.y - a.y) * lineAlpha); ctx.stroke() }
+  }
+  for (const p of proj.slice().sort((a, b) => b.z - a.z)) {
+    ctx.fillStyle = onBlue ? (p.z < 0 ? C.paper : 'rgba(242,239,231,.55)') : p.g > 0.35 ? C.red : C.ink
+    ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(0.6, p.r), 0, Math.PI * 2); ctx.fill()
+  }
+  const label = !onBlue ? 'Grid · 32×18 · 576 pts' : t < beat(17.5) ? 'Sphere · 576 pts' : t < beat(18.75) ? 'Torus · R300 r110' : 'Cube · 12 edges'
+  $('fieldLabel').textContent = label
+  $('fieldLabel').style.color = onBlue ? C.paper : C.ink
+}
+const fieldClock = { t: T4 }
+drawField(T4)
+tl.to(fieldClock, { t: T5end, duration: T5end - T4, ease: 'none', onUpdate: () => drawField(fieldClock.t) }, T4)
+
+// ── 06 LINE: a striped ribbon draws through a knot; impact ticks where it crosses ──
+const T6 = beat(20)
+const RIB = 'M -240,760 C 300,720 720,600 980,470 C 1240,340 1260,170 1080,170 C 880,170 850,400 990,540 C 1150,700 1520,740 2200,560'
+const STRIPES = [[74, C.ink], [60, C.red], [42, C.paper], [26, C.blue], [9, C.paper]]
+$('ribbon').innerHTML = STRIPES.map(([w, c]) => `<path d="${RIB}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`).join('')
+const ribPaths = document.querySelectorAll('#ribbon path')
+tl.fromTo(ribPaths, { drawSVG: '0% 0%' }, { drawSVG: '0% 62%', duration: beat(2), ease: 'power2.inOut' }, T6)
+tl.to(ribPaths, { drawSVG: '100% 100%', duration: beat(1.6), ease: 'power3.in' }, T6 + beat(2.2))
+for (let i = 0; i < 8; i++) {
+  const a = (i / 8) * Math.PI * 2, b = document.createElement('div')
+  b.className = 'burst'; b.style.left = '1005px'; b.style.top = '470px'; $('bursts').appendChild(b)
+  gsap.set(b, { rotation: (a * 180) / Math.PI + 90 })
+  tl.fromTo(b, { x: Math.cos(a) * 40, y: Math.sin(a) * 40, scaleY: 0, opacity: 1 }, { x: Math.cos(a) * 110, y: Math.sin(a) * 110, scaleY: 1, duration: 0.22, ease: 'expo.out' }, beat(22))
+  tl.to(b, { scaleY: 0, opacity: 0, duration: 0.14, ease: 'power2.in' }, beat(22) + 0.24)
+}
+
+// ── 07 ORBIT: four rings of words rotating in alternate directions, collapsing into the dot ──
+const T7 = beat(24)
+const WORDS = 'motion • type • rhythm • timing • easing • colour • form • '
+const RINGS = [[440, 46], [350, 36], [268, 29], [192, 23]]
+$('rings').innerHTML = RINGS.map(([r, fs], i) => {
+  const len = 2 * Math.PI * r
+  return `<g id="ring${i}"><path id="rp${i}" fill="none" d="M ${960 - r},540 a ${r},${r} 0 1,1 ${2 * r},0 a ${r},${r} 0 1,1 ${-2 * r},0"/>` +
+    `<text font-size="${fs}"><textPath href="#rp${i}" textLength="${(len - fs * 0.5).toFixed(0)}" lengthAdjust="spacing">${WORDS.repeat(Math.max(1, Math.round(len / (fs * 0.92 * WORDS.length) )))}</textPath></text></g>`
+}).join('')
+RINGS.forEach((_, i) => {
+  const g = '#ring' + i
+  tl.fromTo(g, { scale: 0.55, opacity: 0, rotation: (i % 2 ? 40 : -40), svgOrigin: '960 540' }, { scale: 1, opacity: i === 0 ? 1 : 0.75, rotation: 0, duration: 0.4, ease: 'expo.out' }, T7 + beat(i * 0.5))
+  tl.to(g, { rotation: (i % 2 ? -1 : 1) * 70, duration: beat(3) - beat(i * 0.5), ease: 'none', svgOrigin: '960 540' }, T7 + beat(i * 0.5) + 0.4)
+})
+tl.fromTo('#orbitDot', { scale: 0 }, { scale: 1, duration: 0.3, ease: 'back.out(2)' }, T7 + 0.1)
+tl.to('#rings g', { scale: 0, rotation: '+=220', opacity: 0, duration: 0.36, ease: 'expo.in', stagger: 0.03, svgOrigin: '960 540' }, beat(27))
+tl.to('#orbitDot', { scale: 1.5, duration: 0.12, ease: 'power2.out' }, beat(27.5))
+tl.to('#orbitDot', { scale: 1, duration: 0.2, ease: 'power2.in' }, beat(27.5) + 0.12)
+
+// ── 08 END: the dot becomes the wordmark's period (a match cut), tagline and meta type on ──
+const T8 = beat(28)
+HFKit.chars(tl, $('markWord'), T8 + 0.12, { duration: 0.42, stagger: 0.045, mask: true, from: { y: 260 } })
+// the dot starts where the orbit dot was (frame centre) and drops into the period's place
+// it holds at the centre while the letters rise, then drops into place (values measured at render time, after fonts load)
+const atCentre = { x: () => 960 - centreOf($('markDot')).x, y: () => 540 - centreOf($('markDot')).y, scale: 34 / (0.17 * 250) }
+tl.fromTo('#markDot', atCentre, { ...atCentre, duration: 0.3, ease: 'none', immediateRender: false }, T8)
+tl.to('#markDot', { x: 0, y: 0, scale: 1, duration: 0.5, ease: 'back.out(1.3)' }, T8 + 0.3)
+tl.from('#sub', { opacity: 0, y: 16, duration: 0.3, ease: 'expo.out' }, beat(29))
+tl.fromTo('#meta', { scrambleText: { text: ' ' } }, { scrambleText: { text: '8 bars · 128 BPM · 450 frames · written in code', chars: 'upperCase', speed: 0.6 }, duration: 0.7, ease: 'none' }, beat(30))
+tl.fromTo('#lockup', { scale: 1 }, { scale: 1.025, duration: S - T8, ease: 'none' }, T8)
+
+// an element's centre in frame pixels, ignoring the transforms of its ancestors' tweens
+function centreOf(el) {
+  let x = el.offsetWidth / 2, y = el.offsetHeight / 2, n = el
+  while (n && n.id !== 'root') { x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent }
+  return { x, y }
+}
+
+window.__timelines['main'] = tl
+</script>
+</body>
+</html>

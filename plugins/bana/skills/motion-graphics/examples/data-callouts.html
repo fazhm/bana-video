@@ -1,0 +1,183 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="UTF-8">
+<!-- Data callouts: 10s, 1920×1080, 144 BPM (beat 0.4167s). Riso print palette. Render with finish: "print", motion_blur: true.
+     One callout enters per beat; the karaoke strip runs underneath. As an overlay, set transparent: true and drop #paper. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900">
+<script src="gsap.min.js"></script>
+<script src="DrawSVGPlugin.min.js"></script>
+<script src="hf-kit.js"></script>
+<style>
+  :root { --paper: #e6e0d3; --navy: #3d4675; --pink: #e3409e; --orange: #e8743f; --mustard: #e8b23a; --teal: #2f9e8f; --ink: #23263a; }
+  html, body { margin: 0; background: var(--paper); }
+  #root { position: relative; width: 100%; height: 100%; overflow: hidden; }
+  #paper { position: absolute; inset: 0; background-color: var(--paper);
+    background-image: radial-gradient(rgba(61,70,117,.13) 1.2px, transparent 1.5px); background-size: 9px 9px; }
+  #stage { position: absolute; inset: 0; }
+  .mono { font-family: "JetBrains Mono", monospace; text-transform: uppercase; letter-spacing: .08em; }
+  .heavy { font-family: "Archivo", sans-serif; font-variation-settings: 'wdth' 75, 'wght' 900; text-transform: uppercase; }
+
+  /* live date stamp */
+  #live { position: absolute; top: 56px; right: 64px; padding: 12px 20px; background: #f4f0e6; border: 2px solid var(--navy); color: var(--navy); font-size: 28px; line-height: 1.2; box-shadow: 4px 4px 0 rgba(61,70,117,.25); }
+  #live .dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; background: var(--pink); margin-right: 8px; vertical-align: 1px; }
+  #liveLab { font-size: 16px; color: var(--pink); font-weight: 700; }
+
+  /* percent badge */
+  #badge { position: absolute; top: 56px; left: 64px; padding: 6px 18px 2px; background: #f4f0e6; border: 2px solid var(--navy); color: var(--orange); font-size: 92px; line-height: 1; transform-origin: 0 0; box-shadow: 4px 4px 0 rgba(61,70,117,.25); }
+
+  /* odometer device */
+  #device { position: absolute; left: 110px; top: 250px; width: 920px; background: #f4f0e6; border: 3px solid var(--navy); border-radius: 18px; padding: 18px 26px 26px; box-shadow: 8px 8px 0 rgba(61,70,117,.25); }
+  #devHead { display: flex; justify-content: space-between; font-size: 22px; color: #f4f0e6; background: var(--navy); margin: -18px -26px 20px; padding: 10px 26px; border-radius: 14px 14px 0 0; }
+  #devHead b { color: var(--pink); }
+  #odo { display: flex; gap: 10px; align-items: center; }
+  .cell { position: relative; width: 136px; height: 188px; overflow: hidden; background: #fff; border: 3px solid var(--navy); border-radius: 10px; font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 156px; color: var(--navy); }
+  .strip { position: absolute; left: 0; right: 0; top: 0; text-align: center; line-height: 188px; }
+  .cell.e { color: var(--pink); }
+  #unit { margin-left: 22px; font-size: 68px; color: var(--navy); }
+
+  /* taped name card */
+  #card { position: absolute; right: 110px; top: 200px; width: 540px; padding: 30px 36px 26px; background: var(--mustard); color: var(--ink); box-shadow: 6px 8px 0 rgba(35,38,58,.22); }
+  #card .name { font-size: 104px; line-height: .9; }
+  #card .script { font-family: "Instrument Serif", serif; font-style: italic; font-size: 44px; margin-top: 6px; }
+  #card .pos { font-size: 19px; margin-top: 14px; font-weight: 700; }
+  #tape { position: absolute; left: 50%; top: -18px; width: 150px; height: 40px; margin-left: -75px; background: rgba(244,240,230,.62); transform: rotate(-4deg); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+
+  /* stamp */
+  #stamp { position: absolute; left: 600px; top: 205px; padding: 10px 24px; border: 7px solid var(--pink); color: var(--pink); font-size: 96px; line-height: 1; transform-origin: 50% 50%; }
+
+  /* chart */
+  #chartBox { position: absolute; right: 110px; bottom: 130px; width: 792px; height: 360px; background: #f4f0e6; border: 3px solid var(--navy); border-radius: 14px;
+    background-image: linear-gradient(rgba(61,70,117,.12) 1px, transparent 1px), linear-gradient(90deg, rgba(61,70,117,.12) 1px, transparent 1px); background-size: 40px 40px; }
+  #chartInner { position: absolute; left: 0; top: 0; width: 660px; height: 300px; transform: scale(1.2); transform-origin: 0 0; } /* drawn at 660×300, shown at 792×360 */
+  #chartTitle { position: absolute; left: 22px; top: 14px; font-family: "Instrument Serif", serif; font-style: italic; font-size: 32px; color: var(--navy); }
+  #chart { position: absolute; left: 0; top: 0; width: 660px; height: 300px; overflow: visible; }
+  #tipDot { position: absolute; left: 0; top: 0; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; background: var(--orange); border: 4px solid #f4f0e6; }
+  .ms { position: absolute; left: 0; top: 0; }
+  .ms i { position: absolute; left: -8px; top: -8px; width: 16px; height: 16px; border-radius: 50%; background: var(--navy); border: 3px solid #f4f0e6; }
+  .ms span { position: absolute; left: -40px; top: -46px; width: 80px; text-align: center; font-size: 14px; color: var(--navy); font-weight: 700; }
+
+  /* karaoke strip */
+  #karaoke { position: absolute; left: 64px; bottom: 56px; padding: 14px 22px; background: #f4f0e6; border: 2px solid var(--navy); font-family: "Inter", sans-serif; font-size: 40px; font-weight: 500; color: var(--navy); box-shadow: 4px 4px 0 rgba(61,70,117,.25); white-space: nowrap; }
+  #karaoke .w { position: relative; display: inline-block; margin-right: .26em; opacity: .38; }
+  #karaoke .w u { position: absolute; left: 0; right: 0; bottom: -4px; height: 4px; background: var(--pink); transform-origin: left; text-decoration: none; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-width="1920" data-height="1080" data-duration="10">
+  <div id="paper"></div>
+  <div id="stage">
+    <div id="live" class="mono"><div id="liveLab"><span class="dot"></span>Live</div><span id="date">2026.09.01</span></div>
+    <div id="badge" class="heavy"><span id="pct">8.0</span>%</div>
+    <div id="device" class="mono">
+      <div id="devHead"><span>Total compute</span><b>Max 10^30</b></div>
+      <div id="odo"></div>
+    </div>
+    <div id="stamp" class="heavy">Solved ✓</div>
+    <div id="card"><div id="tape"></div><div class="name heavy">Nova</div><div class="script">노바 · the lead</div><div class="pos mono">Position · main vocal</div></div>
+    <div id="chartBox"><div id="chartInner"><div id="chartTitle">a gentle curve</div>
+      <svg id="chart" viewBox="0 0 660 300"><path id="line" fill="none" stroke="#e8743f" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div id="ms"></div><div id="tipDot"></div>
+    </div></div>
+    <div id="karaoke"></div>
+  </div>
+</div>
+
+<script>
+gsap.registerPlugin(DrawSVGPlugin)
+gsap.defaults({ force3D: true })
+const S = 10, BPM = 144, B = 60 / BPM
+const beat = (n) => n * B
+const $ = (id) => document.getElementById(id)
+const tl = gsap.timeline({ paused: true })
+
+// a slap-on entrance: big and tilted → settles with a small overshoot, a hard shadow lands a frame later
+function slap(target, at, o = {}) {
+  tl.fromTo(target, { scale: o.from || 1.25, rotation: (o.rot || 0) - 7, opacity: 0 }, { scale: 1, rotation: o.rot || 0, opacity: 1, duration: 0.26, ease: 'back.out(1.8)', immediateRender: true }, at - 0.08)
+}
+function shake(at, px = 7) {
+  ;[[px, -px * 0.6], [-px * 0.7, px * 0.5], [px * 0.4, px * 0.3], [0, 0]].forEach(([x, y], i) => tl.to('#stage', { x, y, duration: 1 / 30, ease: 'none' }, at + i / 30))
+}
+
+// ── live stamp: the date advances one day per beat ──
+slap('#live', beat(0.5), { rot: 1.5, from: 1.15 })
+const day = { n: 1 }
+const paintDate = () => { $('date').textContent = `2026.09.${String(Math.floor(day.n)).padStart(2, '0')}` }
+paintDate()
+tl.to(day, { n: 24.99, duration: S - beat(0.5), ease: 'none', onUpdate: paintDate }, beat(0.5))
+tl.to('#liveLab .dot', { opacity: 0.15, duration: B / 2, ease: 'steps(1)', repeat: Math.floor(S / B), yoyo: true }, 0)
+
+// ── percent badge: escalates on bar lines ──
+slap('#badge', beat(1), { rot: -2.5 })
+const pct = { v: 8 }
+const paintPct = () => { $('pct').textContent = pct.v.toFixed(1) }
+paintPct()
+;[[beat(8), 30], [beat(16), 99.9]].forEach(([at, v]) => {
+  tl.to(pct, { v, duration: 0.5, ease: 'expo.out', onUpdate: paintPct }, at)
+  tl.to('#badge', { scale: 1.12, duration: 0.08, ease: 'power2.out' }, at)
+  tl.to('#badge', { scale: 1, duration: 0.3, ease: 'back.out(3)' }, at + 0.08)
+  tl.fromTo('#badge', { color: '#e3409e' }, { color: '#e8743f', duration: 0.4, ease: 'none', immediateRender: false }, at)
+})
+
+// ── odometer: 1E26 → 1E30, each column rolls forward through its digits, the leftmost settles last ──
+const FROM = '1E26', TO = '1E30'
+const cols = [...FROM].map((ch, i) => {
+  const cell = document.createElement('div'); cell.className = 'cell' + (ch === 'E' ? ' e' : ''); $('odo').appendChild(cell)
+  const strip = document.createElement('div'); strip.className = 'strip'; cell.appendChild(strip)
+  strip.innerHTML = /\d/.test(ch) ? Array.from({ length: 20 }, (_, k) => `<div>${k % 10}</div>`).join('') : `<div>${ch}</div>`
+  return { strip, from: ch, to: TO[i] }
+})
+$('odo').insertAdjacentHTML('beforeend', '<div id="unit" class="heavy">Flop/s</div>')
+cols.forEach((c) => { if (/\d/.test(c.from)) gsap.set(c.strip, { y: -188 * Number(c.from) }) })
+slap('#device', beat(2), { rot: -1, from: 1.1 })
+cols.forEach((c, i) => {
+  if (!/\d/.test(c.from) || c.from === c.to) return
+  const a = Number(c.from), b = Number(c.to), steps = (b - a + 10) % 10 || 10
+  tl.to(c.strip, { y: -188 * (a + steps), duration: 0.9 + (cols.length - i) * 0.12, ease: 'power3.inOut' }, beat(4))
+  tl.fromTo(c.strip.parentNode, { backgroundColor: '#ffffff' }, { backgroundColor: '#fde3f1', duration: 0.2, ease: 'none', yoyo: true, repeat: 1, immediateRender: false }, beat(4) + 0.9 + (cols.length - i) * 0.12 - 0.1)
+})
+
+// ── taped name card ──
+slap('#card', beat(3), { rot: -3, from: 1.18 })
+tl.fromTo('#tape', { scaleX: 0 }, { scaleX: 1, duration: 0.14, ease: 'power3.out', transformOrigin: '0% 50%', immediateRender: true }, beat(3) + 0.1)
+tl.to('#card', { rotation: -2, duration: S - beat(4), ease: 'sine.inOut' }, beat(4))
+
+// ── chart: the line draws, the orange tip rides it, milestones pop as the tip passes ──
+slap('#chartBox', beat(6), { rot: 0, from: 1.08 })
+const PTS = Array.from({ length: 50 }, (_, i) => { const u = i / 49; return [40 + u * 590, 262 - 190 * Math.pow(u, 3.2) - 10 * Math.sin(i * 0.5)] })
+$('line').setAttribute('d', 'M' + PTS.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' L'))
+const along = (u) => { const f = u * 49, i = Math.min(48, Math.floor(f)), k = f - i; return [PTS[i][0] + (PTS[i + 1][0] - PTS[i][0]) * k, PTS[i][1] + (PTS[i + 1][1] - PTS[i][1]) * k] }
+const draw = { u: 0 }
+const MS = [[0.35, 'v1'], [0.7, 'v2'], [0.9, 'v3']]
+MS.forEach(([u, label], i) => { const [x, y] = along(u); $('ms').insertAdjacentHTML('beforeend', `<div class="ms" id="ms${i}" style="left:${x}px;top:${y}px"><i></i><span>${label}</span></div>`) })
+const paintTip = () => { const [x, y] = along(draw.u); gsap.set('#tipDot', { x, y }) }
+paintTip()
+const DRAW_AT = beat(7), DRAW_D = beat(8)
+tl.fromTo('#line', { drawSVG: '0%' }, { drawSVG: '100%', duration: DRAW_D, ease: 'power1.in', immediateRender: true }, DRAW_AT)
+tl.to(draw, { u: 1, duration: DRAW_D, ease: 'power1.in', onUpdate: paintTip }, DRAW_AT)
+// power1.in: progress p reaches u at time sqrt(u) of the way through
+MS.forEach(([u], i) => tl.fromTo('#ms' + i, { scale: 0, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.22, ease: 'back.out(2.5)', immediateRender: true }, DRAW_AT + Math.sqrt(u) * DRAW_D))
+
+// ── stamp: slams onto the device on beat 10 with a screen shake ──
+tl.fromTo('#stamp', { scale: 1.9, rotation: -14, opacity: 0 }, { scale: 1, rotation: -8, opacity: 1, duration: 0.11, ease: 'power4.in', immediateRender: true }, beat(10) - 0.11)
+shake(beat(10))
+
+// ── karaoke strip: each word lights and underlines on its beat ──
+const LYRIC = [['We', 1], ['had', 1.5], ['a', 2], ['stable', 2.5], ['training', 3.5], ['run,', 4.5], ['then', 9], ['it', 9.5], ['learned', 10], ['to', 11], ['climb.', 11.5]]
+$('karaoke').innerHTML = LYRIC.map(([w]) => `<span class="w">${w}<u></u></span>`).join('')
+slap('#karaoke', beat(0.5), { rot: 0, from: 1.06 })
+const words = [...document.querySelectorAll('#karaoke .w')]
+LYRIC.forEach(([, b], i) => {
+  tl.to(words[i], { opacity: 1, duration: 0.08, ease: 'none' }, beat(b))
+  tl.fromTo(words[i].querySelector('u'), { scaleX: 0 }, { scaleX: 1, duration: 0.18, ease: 'expo.out', immediateRender: true }, beat(b))
+  const next = LYRIC[i + 1] ? beat(LYRIC[i + 1][1]) : S
+  tl.to(words[i].querySelector('u'), { backgroundColor: 'rgba(61,70,117,.35)', duration: 0.15, ease: 'none' }, next)
+})
+
+// a breathing hold over everything
+tl.to('#device', { y: -6, duration: S - beat(6), ease: 'sine.inOut' }, beat(6))
+tl.to({}, { duration: 0.01 }, S - 0.01)
+window.__timelines['main'] = tl
+</script>
+</body>
+</html>

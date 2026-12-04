@@ -1,11 +1,18 @@
 {
   "name": "bana",
-  "version": "0.3.0",
-  "description": "Edit your Bana Video timeline, generate media, cut shorts and export from Claude Code. Bana Video must be open and signed in on this computer.",
+  "version": "0.5.1",
+  "description": "Edit your Bana Video timeline, generate media, make motion graphics and music videos, cut shorts and export from Claude. Bana Video must be open and signed in on this computer.",
   "author": {
     "name": "Bana",
     "url": "https://www.banavideo.ai"
   },
   "homepage": "https://www.banavideo.ai/mcp",
-  "keywords": ["video", "video editing", "generation", "mcp"]
+  "keywords": [
+    "video",
+    "video editing",
+    "generation",
+    "motion graphics",
+    "mcp"
+  ],
+  "mcpServers": "./bana-video.mcpb"
 }

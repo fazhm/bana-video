@@ -1,0 +1,130 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="UTF-8">
+<!-- M/V top layer (the highest video track; spans every cut): story date stamp, escalating counter badge, karaoke slip.
+     Render: render_scene { engine: "hyperframes", params: { aspect_ratio: "16:9", duration_seconds: SCENE.length, transparent: true, finish: "print" } }
+     Fill in SCENE only. Times are TIMELINE seconds (read_transcript word times); the page subtracts SCENE.start.
+     A song longer than 30s gets one of these per section, each starting on a bar line, the date/counter carried over. -->
+<script src="gsap.min.js"></script>
+<script src="hf-kit.js"></script>
+<style>
+  :root { --paper: #dfded7; --slip: #f4f0e6; --navy: #3d4675; --pink: #e3409e; --orange: #e8743f; --grey: #a9a9b4; }
+  html, body { margin: 0; background: transparent; }
+  #root { position: relative; width: 100%; height: 100%; overflow: hidden; font-family: "Inter", sans-serif; }
+  .box { position: absolute; background: var(--slip); border: 2px solid var(--navy); box-shadow: 4px 4px 0 rgba(61,70,117,.28); }
+  #stamp { top: 48px; right: 56px; padding: 8px 14px 9px; font-family: "JetBrains Mono", monospace; color: var(--navy); }
+  #mode { font-size: 17px; font-weight: 700; color: var(--pink); letter-spacing: .08em; }
+  #mode i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--pink); margin-right: 6px; vertical-align: 0; }
+  #clock { float: right; margin-left: 22px; font-size: 17px; opacity: 0; }
+  #date { font-size: 32px; letter-spacing: .04em; }
+  #badge { top: 48px; left: 56px; padding: 8px 16px 6px; color: var(--navy); }
+  #badgeLab { font-family: "JetBrains Mono", monospace; font-size: 19px; font-weight: 700; letter-spacing: .04em; }
+  #badgeSub { font-size: 14px; margin-left: 14px; opacity: .7; }
+  #badgeVal { font-family: "Archivo", "Anton", sans-serif; font-weight: 900; font-size: 76px; line-height: 1; color: var(--orange); font-variant-numeric: tabular-nums; }
+  #slip { left: 56px; bottom: 52px; padding: 14px 26px 16px; font-size: 44px; font-weight: 500; white-space: nowrap; }
+  .line { position: absolute; left: 26px; top: 14px; white-space: nowrap; }
+  .w { position: relative; display: inline-block; margin-right: .24em; color: var(--grey); }
+  .w u { position: absolute; left: 0; right: 0; bottom: -4px; height: 5px; background: var(--pink); transform-origin: left; text-decoration: none; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-width="1920" data-height="1080" data-duration="10">
+  <div id="stamp" class="box"><div id="mode"><i></i>LIVE</div><span id="clock">00:00:00</span><div id="date">2019.02.15</div></div>
+  <div id="badge" class="box"><div><span id="badgeLab">P(DOOM)</span><span id="badgeSub">현재 점수</span></div><div id="badgeVal">8.0%</div></div>
+  <div id="slip" class="box"></div>
+</div>
+<script>
+// ────────────────────────────── fill this in ──────────────────────────────
+const SCENE = {
+  start: 23.54, length: 10,
+  // story clock: the date this section runs from → to (it only moves forward); ffwd windows show ▶▶ FFWD and a racing clock
+  date: { from: '2019-09-01', to: '2020-03-01', ffwd: [[29.38, 31.04]] },
+  // counter: shown from `show`; each step jumps on a chorus beat and never goes down. null hides the badge.
+  counter: { label: 'P(DOOM)', sub: '현재 점수', show: 23.54, from: 8.0, steps: [[27.71, 26.0], [31.04, 30.0]], decimals: 1, suffix: '%' },
+  // karaoke: one entry per sung line, word onsets from read_transcript (timeline s); the line holds until the next line starts
+  lines: [
+    { words: [['Up', 23.6], ['ping', 23.85], ['my', 24.1], ['p', 24.4], ['doom', 24.7]] },
+    { words: [['I', 25.25], ['see', 25.5], ['sparks', 25.95], ['of', 26.5], ['you', 26.8]] },
+    { words: [['Trapped', 27.75], ['in', 28.2], ['the', 28.4], ['little', 28.6], ['room', 29.05]] },
+    { words: [['with', 31.1], ['your', 31.4], ['gentle', 31.7], ['eyes', 32.2]] }
+  ]
+}
+// ──────────────────────────────────────────────────────────────────────────
+
+gsap.defaults({ force3D: true })
+const $ = (id) => document.getElementById(id)
+const tl = gsap.timeline({ paused: true })
+const local = (t) => Math.max(0, +(t - SCENE.start).toFixed(4))
+const S = SCENE.length
+
+// ── the story clock: one onUpdate paints date, mode and the ffwd clock from time alone ──
+const d0 = Date.parse(SCENE.date.from + 'T00:00:00Z'), d1 = Date.parse(SCENE.date.to + 'T00:00:00Z')
+const ffwd = (SCENE.date.ffwd || []).map(([a, b]) => [local(a), local(b)])
+const pad = (n) => String(n).padStart(2, '0')
+const clock = { t: 0 }
+const paintClock = () => {
+  const t = clock.t
+  // time runs slowly normally and races inside ffwd windows: weight ffwd seconds ×12
+  const w = (x) => x + ffwd.reduce((s, [a, b]) => s + Math.max(0, Math.min(x, b) - a) * 11, 0)
+  const ms = d0 + (d1 - d0) * (w(t) / w(S))
+  const d = new Date(ms)
+  $('date').textContent = `${d.getUTCFullYear()}.${pad(d.getUTCMonth() + 1)}.${pad(d.getUTCDate())}`
+  const racing = ffwd.some(([a, b]) => t >= a && t < b)
+  $('mode').innerHTML = racing ? '▶▶ FFWD' : '<i></i>LIVE'
+  $('clock').style.opacity = racing ? 1 : 0
+  $('clock').textContent = `${pad(d.getUTCHours())}:${pad(Math.floor(t * 37) % 60)}:${pad(Math.floor(t * 600) % 60)}`
+  $('mode').querySelector('i')?.style.setProperty('opacity', Math.floor(t / 0.42) % 2 ? '0.2' : '1')
+}
+paintClock()
+tl.to(clock, { t: S, duration: S, ease: 'none', onUpdate: paintClock }, 0)
+
+// ── the counter badge: slaps in once, then jumps (pop + pink flash) on each step ──
+const C = SCENE.counter
+if (!C) $('badge').style.display = 'none'
+else {
+  $('badgeLab').textContent = C.label; $('badgeSub').textContent = C.sub || ''
+  const v = { n: C.from }
+  const paint = () => { $('badgeVal').textContent = v.n.toFixed(C.decimals ?? 1) + (C.suffix || '') }
+  paint()
+  tl.fromTo('#badge', { scale: 1.25, rotation: -6, opacity: 0, transformOrigin: '0% 0%' }, { scale: 1, rotation: -1.5, opacity: 1, duration: 0.26, ease: 'back.out(1.8)' }, local(C.show))
+  C.steps.forEach(([at, to]) => {
+    const t = local(at)
+    tl.to(v, { n: to, duration: 0.45, ease: 'expo.out', onUpdate: paint }, t)
+    tl.to('#badge', { scale: 1.12, duration: 0.07, ease: 'power2.out' }, t)
+    tl.to('#badge', { scale: 1, duration: 0.3, ease: 'back.out(3)' }, t + 0.07)
+    tl.fromTo('#badgeVal', { color: '#e3409e' }, { color: '#e8743f', duration: 0.5, ease: 'none', immediateRender: false }, t)
+  })
+}
+
+// ── karaoke slip: a line per sung phrase; grey until sung, navy once sung, pink underline on the active word ──
+const slip = $('slip')
+const ghost = document.createElement('div'); ghost.style.visibility = 'hidden'; slip.appendChild(ghost) // sizes the slip to the longest line
+ghost.innerHTML = SCENE.lines.map((l) => l.words.map(([w]) => w).join(' ')).sort((a, b) => b.length - a.length)[0].split(' ').map((w) => `<span class="w">${w}</span>`).join('')
+SCENE.lines.forEach((line, i) => {
+  const el = document.createElement('div'); el.className = 'line'; slip.appendChild(el)
+  el.innerHTML = line.words.map(([w]) => `<span class="w">${w}<u></u></span>`).join('')
+  const ws = [...el.children]
+  gsap.set(el.querySelectorAll('u'), { scaleX: 0 }) // the underline's start, set by GSAP (never a CSS transform GSAP also tweens)
+  const a = local(line.words[0][1]) - 0.12
+  const b = i + 1 < SCENE.lines.length ? local(SCENE.lines[i + 1].words[0][1]) - 0.12 : S
+  gsap.set(el, { visibility: 'hidden' })
+  tl.set(el, { visibility: 'visible' }, Math.max(0, a))
+  tl.fromTo(el, { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: 0.16, ease: 'power3.out', immediateRender: false }, Math.max(0, a))
+  if (b < S) tl.set(el, { visibility: 'hidden' }, b)
+  line.words.forEach(([, at], k) => {
+    const t = local(at), u = ws[k].querySelector('u')
+    const next = k + 1 < line.words.length ? local(line.words[k + 1][1]) : b
+    tl.to(ws[k], { color: '#3d4675', duration: 0.06, ease: 'none' }, t)
+    tl.to(u, { scaleX: 1, duration: 0.16, ease: 'expo.out' }, t)
+    tl.to(u, { scaleX: 0, transformOrigin: 'right', duration: 0.14, ease: 'power2.in' }, Math.max(t + 0.16, next - 0.02))
+  })
+})
+tl.fromTo('#slip', { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.25, ease: 'expo.out' }, Math.max(0, local(SCENE.lines[0].words[0][1]) - 0.3))
+tl.fromTo('#stamp', { scale: 1.2, rotation: 5, opacity: 0, transformOrigin: '100% 0%' }, { scale: 1, rotation: 1.5, opacity: 1, duration: 0.26, ease: 'back.out(1.8)' }, 0.05)
+
+tl.to({}, { duration: 0.01 }, S - 0.01)
+window.__timelines['main'] = tl
+</script>
+</body>
+</html>

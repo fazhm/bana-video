@@ -14,5 +14,6 @@
     "motion graphics",
     "mcp"
   ],
+  "icon": "./logo.png",
   "mcpServers": "./bana-video.mcpb"
 }

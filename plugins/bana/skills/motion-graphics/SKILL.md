@@ -1,15 +1,15 @@
 ---
 name: motion-graphics
-description: "Make studio-grade motion graphics in Bana Video — kinetic type reels cut to a beat grid, UI micro-interaction morph loops, and data/explainer callouts (counters, odometers, charts, taped labels, karaoke strips) — written as HyperFrames HTML + GSAP with Bana's HFKit and rendered on the user's computer. Use whenever the user asks for a title sequence, kinetic typography, a motion reel, a logo lockup, an animated UI demo, a product micro-interaction, an animated chart/stat/callout, or says 'make it look like a real motion designer made it'. Works with bana:generate (its approval rule applies to every paid run)."
+description: "Make studio-grade motion graphics in Bana Video — kinetic type reels cut to a beat grid, UI micro-interaction morph loops, and data/explainer callouts (counters, odometers, charts, taped labels, karaoke strips) — written as HyperFrames HTML + GSAP with Bana's HFKit and rendered on the user's computer. Use whenever the user asks for a title sequence, kinetic typography, a motion reel, a logo lockup, an animated UI demo, a product micro-interaction, an animated chart/stat/callout, a 3D app or product promo (a phone tumbling in, the camera flying over a real UI, the logo rising out of it as a hologram), lyric kinetic typography, or says 'make it look like a real motion designer made it'. Works with bana:generate (its approval rule applies to every paid run)."
 ---
 
 # Motion graphics in Bana, at studio level
 
-The bar is the five reference videos studied for this skill (frames in `references/frames/`). Every graphic you make has to hold up next to them. **Smooth, on the beat, layered, continuous, and never idle.** A graphic that reads as a web page that moves has failed.
+The bar is the six reference videos studied for this skill (frames in `references/frames/`). Every graphic you make has to hold up next to them. **Smooth, on the beat, layered, continuous, and never idle.** A graphic that reads as a web page that moves has failed.
 
 Read before writing any scene:
 - `references/craft.md`: the standard, with measured timings. Always read it.
-- The style file for the job: `references/kinetic-reel.md`, `references/ui-morph-loop.md` or `references/data-callouts.md`.
+- The style file for the job: `references/kinetic-reel.md`, `references/ui-morph-loop.md`, `references/data-callouts.md` or `references/device-flythrough.md`.
 - `references/recipes.md`: working HyperFrames code for each signature move. Build from these instead of improvising.
 - `references/qa.md`: how to check a render frame by frame before you call it done.
 
@@ -22,6 +22,7 @@ Look at the matching frames in `references/frames/` too. The pictures carry the 
 | `examples/kinetic-reel.html` | 15s, 16:9, 128 BPM, 8 chapters, one per bar: dot genesis, type slam with re-framing, shape morph in a gizmo, dot field → 3D sphere/torus/cube, striped ribbon knot, word rings, a lockup where the dot becomes the period. A beat HUD runs throughout. |
 | `examples/ui-morph-loop.html` | 12s, 1:1, a seamless loop. One container through 9 UI states, cursor-driven: number roll, chart hover, scrubber drag. |
 | `examples/data-callouts.html` | 10s, 16:9, 144 BPM, riso print. Percent badge, odometer, taped name card, stamp with shake, a chart that draws, a karaoke strip, a live date stamp. |
+| `examples/device-flythrough.html` | 15s, 9:16, 140 BPM, one continuous 3D camera. A phone tumbles in, the camera dives onto the screen and skims the UI as cards lift off it, a hologram tile rises out of the avatar, a match cut to a glass cube orbited by letters, a neon letter swap with prison-bar props, camera-tracked type on a lit plane (caret → block → label), a drum with an ellipse spotlight, an iris close and a rack-focus logo. |
 
 The verified render of each is in `examples/renders/`. That's the level a new piece has to match.
 
@@ -62,7 +63,7 @@ Route B costs money. **Follow `bana:generate`:** show the full prompt and settin
 3. **Through-line.** Name the one element that travels the whole piece and becomes each next scene: a dot, a line, a container, a word. Every transition is that element changing, or a hard cut on a beat. Never a crossfade between ideas.
 4. **Write** the page, copying the closest example and the moves in `recipes.md`:
    - Put all timing on the beat helper, as `beat(n)`, never loose seconds.
-   - Set a HUD or metadata layer, unless the piece is a clean overlay.
+   - Set a HUD or metadata layer, unless the piece is a clean overlay. A 3D piece can take its quiet layers from depth instead: lifted cards, rings, ghost type, vignette.
    - Move type only with transforms.
 5. **Render** with `motion_blur: true`.
 6. **QA**, following `qa.md`:
@@ -74,7 +75,7 @@ Route B costs money. **Follow `bana:generate`:** show the full prompt and settin
 
 ## Non-negotiables
 
-- **Grid.** Every hard cut lands on a beat; big scene changes land on bar lines. In the references, scene changes fall exactly on beats 4, 12, 16, 20, 24 and 28 at 128 BPM.
+- **Grid.** Every hard cut lands on a beat; big scene changes land on bar lines. In the references, scene changes fall exactly on beats 4, 12, 16, 20, 24 and 28 at 128 BPM. In a lyric piece, the transcript's word start times are the grid: land each word on its syllable.
 - **Nothing idle.** Every hold has a slow drift, a rotation, a counter, a scroll or a blinking caret.
 - **Layers.** Every frame has a hero, two or three quiet layers (labels, rules, counters, texture), and a background with intent.
 - **Ease.** Entrances use expo.out or power4.out, with one overshoot where it adds life. Exits are faster than entrances. Linear motion is only for drifts and scrolls.

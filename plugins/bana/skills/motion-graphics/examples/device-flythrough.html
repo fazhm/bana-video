@@ -1,0 +1,359 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="UTF-8">
+<!-- Device fly-through: 15s, 1080×1920, 140 BPM, 7 chapters. Render with motion_blur: true.
+     A phone tumbles in, the camera dives onto its screen and skims the UI while cards lift off it,
+     a hologram tile rises out of the avatar, becomes a glass cube orbited by letters, then neon type,
+     camera-tracked type on a lit plane, a drum, an iris close and a rack-focus logo.
+     Through-line: the glass tile (avatar → hologram tile → cube → logo). -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;700;800;900&family=JetBrains+Mono:wght@500&display=block">
+<script src="gsap.min.js"></script>
+<script src="hf-kit.js"></script>
+<style>
+  :root { --deep: #07090c; --bg: #1b1e24; --mint: #69d1bf; --amber: #e6a338; --pink: #ed69a0; --text: #e8eaed; --muted: #8a919c; }
+  html, body { margin: 0; background: var(--deep); }
+  #root { position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--deep); font-family: "Inter Tight", sans-serif; }
+  .fill { position: absolute; inset: 0; }
+  .p3 { transform-style: preserve-3d; }
+  .abs { position: absolute; }
+
+  /* 01–03 device: a 3D rig. #view sets the lens, #cam tilts/orbits/dollies, #pan slides along the screen's own plane */
+  #gDevice { background: radial-gradient(70% 42% at 50% 50%, #0f3a39 0%, #0a1a1d 42%, #06080b 100%); }
+  #devGlow { position: absolute; left: 50%; top: 50%; width: 1300px; height: 1300px; margin: -650px 0 0 -650px; border-radius: 50%; background: radial-gradient(circle, rgba(105,209,191,.30) 0%, rgba(105,209,191,.08) 40%, rgba(105,209,191,0) 70%); }
+  #view { position: absolute; inset: 0; perspective: 1500px; perspective-origin: 50% 46%; }
+  #cam, #pan { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+  #phone { position: absolute; width: 500px; height: 1020px; left: -250px; top: -510px; }
+  .slab { position: absolute; inset: 0; border-radius: 68px; background: linear-gradient(90deg, #4b5058, #b9bec6 45%, #6b7078 70%, #3a3e45); }
+  #back { position: absolute; inset: 0; border-radius: 68px; backface-visibility: hidden; background: linear-gradient(150deg, #3b4048 0%, #1c1f24 55%, #2c3038 100%); box-shadow: inset 0 0 0 3px #6b7078; }
+  #bump { position: absolute; left: 40px; top: 40px; width: 150px; height: 200px; border-radius: 44px; background: linear-gradient(160deg, #2b2f36, #15171b); box-shadow: inset 0 0 0 2px #50555d; }
+  .lens { position: absolute; left: 31px; width: 88px; height: 88px; border-radius: 50%; background: radial-gradient(circle at 40% 38%, #3d4a55 0%, #0b0d10 55%); box-shadow: inset 0 0 0 6px #2a2e34, 0 0 0 2px #5a5f67; }
+  #backMark { position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; margin: -60px 0 0 -60px; }
+  #front { position: absolute; inset: 0; border-radius: 68px; backface-visibility: hidden; background: #040506; box-shadow: inset 0 0 0 3px #6b7078, inset 0 0 0 5px #15171a; }
+  #screen { position: absolute; inset: 12px; border-radius: 56px; overflow: hidden; background: #0e1014; color: var(--text); }
+  #island { position: absolute; left: 50%; top: 12px; width: 110px; height: 30px; margin-left: -55px; border-radius: 15px; background: #000; }
+  #sheen { position: absolute; left: -300px; top: -200px; width: 260px; height: 1600px; background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.10), rgba(255,255,255,0)); }
+  .ui { position: absolute; white-space: nowrap; }
+  #avatar { left: 24px; top: 62px; width: 120px; height: 120px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #8fe6d6, #2f8f80 70%); box-shadow: 0 0 0 4px #0e1014, 0 0 0 6px var(--mint); }
+  #avGlow { position: absolute; left: -116px; top: -78px; width: 400px; height: 400px; border-radius: 50%; background: radial-gradient(circle, rgba(105,209,191,.55) 0%, rgba(105,209,191,0) 65%); }
+  .bar { position: absolute; height: 10px; border-radius: 5px; background: #262a31; }
+  .btn { top: 282px; width: 206px; height: 46px; border-radius: 12px; background: #23262c; font: 600 16px "Inter Tight"; display: flex; align-items: center; justify-content: center; }
+  .hl { top: 352px; width: 72px; height: 72px; border-radius: 50%; box-shadow: 0 0 0 3px #0e1014, 0 0 0 5px #3a3f47; }
+  .hlLab { top: 434px; width: 90px; margin-left: -9px; text-align: center; font: 500 13px "Inter Tight"; color: var(--muted); }
+  .tile { position: absolute; width: 156px; height: 204px; overflow: hidden; }
+  .views { position: absolute; left: 10px; bottom: 9px; font: 700 15px "Inter Tight"; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,.7); }
+  #tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: 74px; background: #0b0d10; border-top: 1px solid #23262c; display: flex; justify-content: space-around; align-items: center; }
+  #tabbar i { display: block; width: 26px; height: 26px; border-radius: 7px; border: 2.5px solid #c9ced6; box-sizing: border-box; }
+  .lift { position: absolute; border-radius: 14px; overflow: hidden; backface-visibility: hidden; box-shadow: 0 30px 50px rgba(0,0,0,.55); transform-origin: 50% 100%; opacity: 0; }
+  #badge { width: 220px; height: 92px; border-radius: 20px; background: linear-gradient(140deg, rgba(160,255,235,.32), rgba(40,120,110,.22)); box-shadow: inset 0 0 0 2px rgba(190,255,242,.7), 0 0 40px rgba(105,209,191,.5); color: #eafffb; font: 800 30px "Inter Tight"; display: flex; align-items: center; justify-content: center; }
+  /* the hologram that rises out of the avatar */
+  #holo { position: absolute; left: 96px; top: 134px; width: 0; height: 0; }
+  .ring { position: absolute; border-radius: 50%; border: 3px solid rgba(150,240,225,.9); box-shadow: 0 0 24px rgba(105,209,191,.8), inset 0 0 24px rgba(105,209,191,.5); opacity: 0; }
+  .glass { border-radius: 40px; background: linear-gradient(140deg, rgba(160,255,235,.30), rgba(40,120,110,.18)); box-shadow: inset 0 0 0 2px rgba(190,255,242,.75), inset 0 0 50px rgba(105,209,191,.35), 0 0 50px rgba(105,209,191,.45); }
+  #holoTile { position: absolute; width: 170px; height: 170px; left: -85px; top: -170px; transform-origin: 50% 100%; opacity: 0; }
+  .mark { position: absolute; left: 50%; top: 50%; }
+  .mark b { position: absolute; left: 18%; top: 24%; width: 15%; height: 52%; border-radius: 99px; background: var(--mint); box-shadow: 0 0 18px rgba(105,209,191,.8); }
+  .mark s { position: absolute; left: 40%; top: 23%; width: 0; height: 0; border-style: solid; border-color: transparent transparent transparent var(--amber); }
+
+  /* 04 cube */
+  #gCube { background: radial-gradient(60% 40% at 50% 50%, #12403c 0%, #081517 50%, #05070a 100%); }
+  #ghost { position: absolute; left: 0; top: 50%; margin-top: -260px; font: 900 420px/1 "Inter Tight"; color: transparent; -webkit-text-stroke: 2px rgba(105,209,191,.12); white-space: nowrap; }
+  #view2 { position: absolute; inset: 0; perspective: 1300px; }
+  #cubeWrap { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+  .face { position: absolute; width: 300px; height: 300px; left: -150px; top: -150px; backface-visibility: visible; }
+  #ring { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+  .rl { position: absolute; width: 70px; margin-left: -35px; top: -48px; text-align: center; font: 800 78px/1 "Inter Tight"; color: #eafffb; text-shadow: 0 0 22px rgba(105,209,191,.85); }
+
+  /* 05 neon */
+  #view5 { position: absolute; inset: 0; perspective: 1200px; }
+  #tilt5 { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; }
+  .nline { position: absolute; left: 0; width: 1080px; text-align: center; white-space: nowrap; perspective: 700px; }
+  #nA, #nB { top: 700px; font: 900 190px/1 "Inter Tight"; letter-spacing: -0.04em; color: var(--amber); text-shadow: 0 0 30px rgba(230,163,56,.75), 0 0 80px rgba(230,163,56,.35); }
+  #nB { color: var(--pink); text-shadow: 0 0 30px rgba(237,105,160,.8), 0 0 80px rgba(237,105,160,.35); }
+  #nC { top: 870px; font: 800 112px/1 "Inter Tight"; letter-spacing: -0.03em; color: var(--mint); text-shadow: 0 0 26px rgba(105,209,191,.85), 0 0 70px rgba(105,209,191,.35); }
+  .cell { position: absolute; top: -40px; width: 34px; height: 2000px; border-radius: 17px; background: linear-gradient(90deg, #15171b 0%, #565c65 22%, #d9dee5 40%, #7a808a 62%, #1f2226 100%); box-shadow: 18px 0 40px rgba(0,0,0,.6); }
+
+  /* 06 light plane */
+  #gLight { background: radial-gradient(72% 52% at 50% 48%, #eef0f2 0%, #d3d7dc 40%, #8b9198 72%, #2b2e33 100%); }
+  #view6 { position: absolute; inset: 0; perspective: 1400px; }
+  #tilt6 { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; transform-origin: 540px 960px; }
+  #write { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; transform-origin: 0 0; }
+  .lw { position: absolute; white-space: nowrap; font: 800 176px/1 "Inter Tight"; letter-spacing: -0.045em; color: #444a52; text-shadow: 0 10px 18px rgba(0,0,0,.28); }
+  #lMake { left: 110px; top: 640px; }
+  #lBox { position: absolute; left: 300px; top: 836px; width: 610px; height: 170px; background: #121417; transform-origin: 0 50%; box-shadow: 0 14px 26px rgba(0,0,0,.35); }
+  #anyMask { position: absolute; left: 300px; top: 836px; width: 610px; height: 170px; overflow: hidden; }
+  #lAny { left: 30px; top: 12px; color: #fff; text-shadow: none; font-size: 150px; }
+  #lYou { left: 560px; top: 1030px; color: var(--pink); }
+  #lImg { left: 150px; top: 1210px; }
+  #drumWrap { position: absolute; left: 50%; top: 50%; width: 0; height: 0; perspective: 1100px; }
+  #drum { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+  .dl { position: absolute; width: 100px; margin-left: -50px; top: -82px; text-align: center; font: 800 160px/1 "Inter Tight"; letter-spacing: -0.04em; color: #3d434b; text-shadow: 0 8px 14px rgba(0,0,0,.25); backface-visibility: hidden; }
+
+  /* 07 logo */
+  #gLogo { background: radial-gradient(60% 34% at 50% 50%, #0e2b2a 0%, #06090b 60%, #040506 100%); }
+  .lockup { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; }
+  .lockup .glass { position: absolute; left: 400px; top: 640px; width: 280px; height: 280px; border-radius: 64px; }
+  .lockup .word { position: absolute; left: 0; width: 1080px; top: 990px; text-align: center; font: 800 124px/1 "Inter Tight"; letter-spacing: -0.035em; color: #f3f5f7; }
+  .lockup .word i { font-style: normal; color: var(--mint); }
+  .lockup .tag { position: absolute; left: 0; width: 1080px; top: 1150px; text-align: center; font: 500 26px "JetBrains Mono"; letter-spacing: 0.5em; color: var(--muted); }
+  #logoSoft { filter: blur(26px); }
+  #bloom { position: absolute; left: 50%; top: 46%; width: 1100px; height: 900px; margin: -450px 0 0 -550px; border-radius: 50%; background: radial-gradient(circle, rgba(105,209,191,.22) 0%, rgba(105,209,191,0) 62%); }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-width="1080" data-height="1920" data-duration="15">
+
+  <!-- 01–03 DEVICE · b0–16 · one continuous camera: tumble in, dive, skim, whip, hologram rise -->
+  <div class="clip" data-start="0" data-duration="6.8571">
+    <div class="fill" id="gDevice"></div>
+    <div id="devGlow"></div>
+    <div id="view">
+      <div id="cam" class="p3"><div id="pan" class="p3">
+        <div id="phone" class="p3">
+          <div id="slabs" class="p3"></div>
+          <div id="back"><div id="bump"><div class="lens" style="top:12px"></div><div class="lens" style="top:100px"></div></div><div id="backMark" class="mark"></div></div>
+          <div id="front"><div id="screen">
+            <div id="avGlow"></div>
+            <div class="ui" style="left:34px;top:18px;font:700 16px 'Inter Tight'">9:41</div>
+            <div id="island"></div>
+            <div id="avatar" class="ui"><div class="mark" style="width:120px;height:120px;margin:-60px 0 0 -60px;left:60px;top:60px" id="avMark"></div></div>
+            <div class="ui" style="left:162px;top:80px;font:800 27px 'Inter Tight'">studio.bana <span style="color:var(--mint)">●</span></div>
+            <div class="ui" style="left:162px;top:120px;font:500 15px 'Inter Tight';color:var(--muted)"><b style="color:var(--text)">53</b> posts &nbsp; <b style="color:var(--text)">12.4K</b> followers &nbsp; <b style="color:var(--text)">210</b> following</div>
+            <div class="bar" style="left:24px;top:206px;width:380px"></div>
+            <div class="bar" style="left:24px;top:226px;width:316px"></div>
+            <div class="bar" style="left:24px;top:246px;width:240px;background:#1f4a44"></div>
+            <div class="ui btn" style="left:24px">Edit profile</div>
+            <div class="ui btn" style="left:246px">Share profile</div>
+            <div id="hls"></div>
+            <div id="grid"></div>
+            <div id="tabbar"><i></i><i></i><i style="border-radius:50%"></i><i></i><i style="border-radius:50%;background:var(--mint);border-color:var(--mint)"></i></div>
+            <div id="sheen"></div>
+          </div></div>
+          <div id="lifts" class="p3"></div>
+          <div id="holo" class="p3">
+            <div class="ring" style="width:150px;height:150px;margin:-75px 0 0 -75px"></div>
+            <div class="ring" style="width:190px;height:190px;margin:-95px 0 0 -95px"></div>
+            <div class="ring" style="width:236px;height:236px;margin:-118px 0 0 -118px"></div>
+            <div class="ring" style="width:290px;height:290px;margin:-145px 0 0 -145px"></div>
+            <div id="holoTile" class="glass"><div class="mark" id="holoMark" style="width:170px;height:170px;margin:-85px 0 0 -85px"></div></div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+
+  <!-- 04 CUBE · b16–20 · match cut from the tile; letters orbit it -->
+  <div class="clip" data-start="6.8571" data-duration="1.7143">
+    <div class="fill" id="gCube"></div>
+    <div id="ghost">CREATE CREATE</div>
+    <div id="view2"><div id="cubeWrap" class="p3"><div id="cube" class="p3">
+      <div class="face glass" id="fFront"><div class="mark" id="cubeMark" style="width:300px;height:300px;margin:-150px 0 0 -150px"></div></div>
+      <div class="face glass"></div><div class="face glass"></div><div class="face glass"></div><div class="face glass"></div><div class="face glass"></div>
+    </div><div id="ring" class="p3"></div></div></div>
+  </div>
+
+  <!-- 05 NEON · b20–24 · letter swap, a stacked second line, props act out the word -->
+  <div class="clip" data-start="8.5714" data-duration="1.7143">
+    <div class="fill" style="background:#030405"></div>
+    <div id="view5"><div id="tilt5" class="p3">
+      <div class="nline" id="nA">ideas</div>
+      <div class="nline" id="nB">stuck</div>
+      <div class="nline" id="nC">in drafts</div>
+      <div id="cells"></div>
+    </div></div>
+  </div>
+
+  <!-- 06 LIGHT · b24–31 · camera follows the write head; drum; iris close -->
+  <div class="clip" data-start="10.2857" data-duration="3">
+    <div class="fill" style="background:#030405"></div>
+    <div class="fill" id="gLight"></div>
+    <div id="view6"><div id="tilt6" class="p3"><div id="write">
+      <div class="lw" id="lMake">make</div>
+      <div id="lBox"></div>
+      <div id="anyMask"><div class="lw" id="lAny">anything</div></div>
+      <div class="lw" id="lYou">you</div>
+      <div class="lw" id="lImg">imagine</div>
+    </div></div></div>
+    <div id="drumWrap"><div id="drum" class="p3"></div></div>
+  </div>
+
+  <!-- 07 LOGO · b31–35 · rack focus from a blurred copy, bloom, hold -->
+  <div class="clip" data-start="13.2857" data-duration="1.7143">
+    <div class="fill" id="gLogo"></div>
+    <div id="bloom"></div>
+    <div id="logoSoft" class="lockup"><div class="glass"><div class="mark" style="width:280px;height:280px;margin:-140px 0 0 -140px;left:140px;top:140px" id="lmSoft"></div></div><div class="word">Bana <i>Video</i></div><div class="tag">MAKE ANYTHING</div></div>
+    <div id="logoSharp" class="lockup"><div class="glass"><div class="mark" style="width:280px;height:280px;margin:-140px 0 0 -140px;left:140px;top:140px" id="lmSharp"></div></div><div class="word">Bana <i>Video</i></div><div class="tag">MAKE ANYTHING</div></div>
+  </div>
+
+</div>
+<script>
+gsap.defaults({ force3D: true })
+const S = 15, BPM = 140, B = 60 / BPM
+const beat = (n) => n * B
+const $ = (id) => document.getElementById(id)
+const tl = gsap.timeline({ paused: true })
+const clamp = (v) => Math.max(0, Math.min(1, v))
+const out4 = (d) => 1 - Math.pow(1 - d, 4)
+
+// The Bana mark, sized to its box: a mint bar and an amber play triangle
+function mark(node, size) {
+  node.innerHTML = '<b></b><s></s>'
+  const t = node.querySelector('s'), h = size * 0.27
+  t.style.borderWidth = `${h}px 0 ${h}px ${h * 1.6}px`
+}
+;[['backMark', 120], ['avMark', 120], ['holoMark', 170], ['cubeMark', 300], ['lmSoft', 280], ['lmSharp', 280]].forEach(([id, s]) => mark($(id), s))
+
+// ── Build the phone: 7 slabs give the body its thickness; the back is turned to face behind ──
+for (let k = 0; k < 7; k++) { const d = document.createElement('div'); d.className = 'slab'; $('slabs').appendChild(d); gsap.set(d, { z: -2 * (k + 1) }) }
+gsap.set('#front', { z: 0.5 })
+gsap.set('#back', { z: -16, rotationY: 180 })
+
+// highlights row and the reel grid, each tile with a view count bottom-left
+const HL = ['Edits', 'Shorts', 'Music', 'AI', 'Behind']
+const TILE = [['#2f8f80', '#0c2a2a'], ['#e6a338', '#5a2e10'], ['#ed69a0', '#3a1030'], ['#3a5bd9', '#0d1640'], ['#69d1bf', '#163d3a'], ['#c94f3d', '#2a0f0b'], ['#8a63d2', '#1d1238'], ['#e6a338', '#2b2410'], ['#2b7fae', '#08202e']]
+const VIEWS = ['12.4K', '1.2M', '84K', '9.8K', '310K', '2.1M', '47K', '660K', '18K']
+HL.forEach((lab, i) => {
+  $('hls').insertAdjacentHTML('beforeend', `<div class="ui hl" style="left:${24 + i * 90}px;background:linear-gradient(140deg,${TILE[i][0]},${TILE[i][1]})"></div><div class="ui hlLab" style="left:${24 + i * 90}px">${lab}</div>`)
+})
+const tileHTML = (i) => `<div style="position:absolute;inset:0;background:linear-gradient(160deg,${TILE[i][0]},${TILE[i][1]})"></div><div style="position:absolute;left:30%;top:22%;width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,.16)"></div><div style="position:absolute;left:18%;top:52%;width:100px;height:120px;border-radius:40px 40px 0 0;background:rgba(0,0,0,.22)"></div><span class="views">▷ ${VIEWS[i]}</span>`
+for (let i = 0; i < 9; i++) $('grid').insertAdjacentHTML('beforeend', `<div class="tile" style="left:${(i % 3) * 160}px;top:${470 + Math.floor(i / 3) * 207}px">${tileHTML(i)}</div>`)
+// lifted copies sit exactly over their tiles (phone coordinates = screen + 12) and rise off the glass
+const LIFTS = [0, 4, 2]
+LIFTS.forEach((i, k) => $('lifts').insertAdjacentHTML('beforeend', `<div class="lift tile" id="lift${k}" style="left:${12 + (i % 3) * 160}px;top:${12 + 470 + Math.floor(i / 3) * 207}px">${tileHTML(i)}</div>`))
+$('lifts').insertAdjacentHTML('beforeend', '<div class="lift" id="badge" style="left:250px;top:560px">✦ 2.1M views</div>')
+
+// ════ 01 TUMBLE IN · b0–4 ═════════════════════════════════════════════════════════
+// One spin, fast first (power3.out), so the back flashes past with motion blur, then settles square to camera.
+tl.fromTo('#phone', { rotationY: -400, rotationZ: -38, rotationX: 24, scale: 0.28, y: 160 },
+  { rotationY: 0, rotationZ: 0, rotationX: 0, scale: 1, y: 0, duration: beat(3), ease: 'power3.out' }, 0)
+tl.to('#phone', { rotationY: -5, duration: beat(0.6), ease: 'power2.out' }, beat(3))           // a little overshoot
+tl.to('#phone', { rotationY: 0, duration: beat(0.4), ease: 'power2.inOut' }, beat(3.6))
+tl.fromTo('#sheen', { x: 0 }, { x: 1100, duration: beat(3), ease: 'power2.out' }, 0)             // light sweeps the glass as it turns
+tl.fromTo('#devGlow', { scale: 0.6, opacity: 0.3 }, { scale: 1, opacity: 1, duration: beat(3), ease: 'power2.out' }, 0)
+tl.to('#cam', { z: 160, duration: beat(2.6), ease: 'power1.inOut' }, beat(1.4))                               // no idle hold: a slow push while it settles
+
+// ════ 02 DIVE + SKIM · b4–12 ══════════════════════════════════════════════════════
+// #cam tilts the phone back and dollies in; #pan slides along the screen's own plane, so moves stay "on" the UI.
+const GRID = { x: 0, y: -235 }, HLROW = { x: 140, y: 110 }, AVATAR = { x: 154, y: 376 }
+tl.to('#cam', { rotationX: 50, z: 640, y: 60, duration: beat(1.6), ease: 'power3.inOut' }, beat(4))          // close: the screen fills the frame
+tl.to('#pan', { ...GRID, duration: beat(1.6), ease: 'power3.inOut' }, beat(4))
+// cards lift off the screen: each stands up toward camera and floats at its own height (parallax)
+;['#lift0', '#lift1', '#lift2', '#badge'].forEach((id, k) => {
+  tl.set(id, { opacity: 1 }, beat(4.6) + k * 0.07)
+  tl.fromTo(id, { z: 0, rotationX: 0 }, { z: [40, 70, 55, 110][k], rotationX: -[14, 20, 16, 26][k], duration: 0.5, ease: 'back.out(1.5)', immediateRender: false }, beat(4.6) + k * 0.07)
+})
+// whip across the grid to the highlights row (0.38s, fast enough to smear), with a dutch roll
+tl.to('#pan', { ...HLROW, duration: 0.38, ease: 'expo.inOut' }, beat(6) - 0.2)
+tl.to('#cam', { z: 760, rotationZ: -9, duration: 0.38, ease: 'expo.inOut' }, beat(6) - 0.2)
+// skim right-to-left over the row
+tl.to('#pan', { x: -40, duration: beat(1.9), ease: 'power1.inOut' }, beat(6) + 0.18)
+// whip up to the header and land on the avatar
+tl.to('#pan', { ...AVATAR, duration: 0.36, ease: 'expo.inOut' }, beat(8) - 0.18)
+tl.to('#cam', { z: 680, rotationZ: 5, rotationX: 54, duration: 0.36, ease: 'expo.inOut' }, beat(8) - 0.18)
+// slow orbit and push while the avatar starts to glow
+tl.to('#cam', { rotationY: -16, z: 740, rotationZ: 0, duration: beat(4) - 0.18, ease: 'power1.inOut' }, beat(8) + 0.18)
+tl.fromTo('#avGlow', { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: beat(1.5), ease: 'power2.out' }, beat(10.5))
+
+// ════ 03 HOLOGRAM RISE · b12–16 ═══════════════════════════════════════════════════
+// Rings stack up out of the avatar on the beat, then the tile materialises (flicker), rises and stands to face camera.
+gsap.utils.toArray('#holo .ring').forEach((r, k) => {
+  tl.fromTo(r, { z: 0, scale: 0.7, opacity: 0 }, { z: [16, 40, 68, 100][k], scale: 1, opacity: [0.95, 0.75, 0.55, 0.35][k], duration: 0.5, ease: 'expo.out' }, beat(12 + k * 0.25))
+})
+tl.fromTo('#holoTile', { z: 0, scale: 0.55, rotationX: -56 }, { z: 150, scale: 1, rotationX: -56, duration: beat(1.5), ease: 'back.out(1.3)' }, beat(13))
+;[[0, 0.35], [2, 0.08], [4, 0.7], [6, 0.3], [8, 1]].forEach(([f, o]) => tl.set('#holoTile', { opacity: o }, beat(13) + f / 30))   // hologram flicker on
+// tilt the camera up to meet the tile; the tile counter-tilts so it keeps facing the lens
+tl.to('#cam', { rotationX: 20, rotationY: -6, z: 700, duration: beat(2.2), ease: 'power2.inOut' }, beat(13.4))
+tl.to('#holoTile', { rotationX: -20, duration: beat(2.2), ease: 'power2.inOut' }, beat(13.4))
+// whip-zoom into the tile: the cut to the cube lands on b16
+tl.to('#cam', { z: 1220, duration: beat(0.6), ease: 'expo.in' }, beat(15.4))
+
+// ════ 04 GLASS CUBE + LETTER ORBIT · b16–20 ═══════════════════════════════════════
+const faces = gsap.utils.toArray('#cube .face')
+;[[0, 0], [90, 0], [180, 0], [-90, 0], [0, 90], [0, -90]].forEach(([ry, rx], i) => gsap.set(faces[i], { rotationY: ry, rotationX: rx, z: 150 }))
+tl.fromTo('#cubeWrap', { scale: 2.3 }, { scale: 1, duration: beat(1.2), ease: 'expo.out' }, beat(16))           // match cut from the zoomed tile
+tl.fromTo('#cube', { rotationY: 0, rotationX: 0 }, { rotationY: 300, rotationX: -24, duration: beat(3.4), ease: 'power2.inOut' }, beat(16))
+tl.fromTo('#ghost', { x: 0 }, { x: -900, duration: beat(4), ease: 'none' }, beat(16))
+// a ring of letters: positions are a pure function of time, painted by one clock (radius flies in, spin, depth fade, collapse)
+const RING = 'CREATE·EDIT·SHARE·'.split('')
+RING.forEach((c) => $('ring').insertAdjacentHTML('beforeend', `<div class="rl">${c}</div>`))
+const rls = gsap.utils.toArray('#ring .rl')
+gsap.set('#ring', { rotationX: 12 })
+const T4 = beat(16), TC = beat(19.2)
+const paintRing = (t) => {
+  const u = t - T4, c = clamp((t - TC) / beat(0.8)), ec = c * c * c
+  rls.forEach((l, i) => {
+    const d = clamp((u - i * 0.014) / 0.55), R = (980 - 640 * out4(d)) * (1 - ec)
+    const th = i * (360 / rls.length) + u * 100 + ec * 240, rad = th * Math.PI / 180
+    gsap.set(l, { x: R * Math.sin(rad), z: R * Math.cos(rad), rotationY: th, opacity: d * (0.22 + 0.78 * (Math.cos(rad) + 1) / 2) * (1 - ec) })
+  })
+}
+const ringClock = { t: T4 }
+paintRing(T4)
+tl.to(ringClock, { t: beat(20), duration: beat(4), ease: 'none', onUpdate: () => paintRing(ringClock.t) }, T4)
+tl.to('#cubeWrap', { scale: 0.15, rotationZ: 90, duration: beat(0.8), ease: 'expo.in' }, beat(19.2))           // collapses into the cut
+
+// ════ 05 NEON · b20–24 ════════════════════════════════════════════════════════════
+gsap.set('#tilt5', { rotationX: 10, rotationY: -14 })
+tl.to('#tilt5', { rotationX: 4, rotationY: 10, duration: beat(4), ease: 'none' }, beat(20))                     // the plane keeps turning
+const A = HFKit.chars(tl, $('nA'), beat(20) - 0.04, { duration: 0.32, stagger: 0.04, from: { y: -120, x: 60, rotate: -24, opacity: 0 }, ease: 'back.out(1.7)' })
+const NB = HFKit.split($('nB'), false)
+gsap.set(NB, { opacity: 0 })
+// letter swap: each old letter flips away on X as its replacement flips in, a cascade left to right
+tl.to(A, { rotationX: 90, y: -50, opacity: 0, duration: 0.16, stagger: 0.035, ease: 'power3.in' }, beat(21) - 0.1)
+tl.fromTo(NB, { rotationX: -90, y: 50, opacity: 0 }, { rotationX: 0, y: 0, opacity: 1, duration: 0.24, stagger: 0.035, ease: 'back.out(1.6)', immediateRender: false }, beat(21) - 0.02)
+tl.fromTo('#nC', { x: 700, scaleX: 1.7, opacity: 0 }, { x: 0, scaleX: 1, opacity: 1, duration: 0.24, ease: 'expo.out' }, beat(21.75) - 0.06)
+// the props act the word out: bars drop in front, staggered, each with a small bounce
+for (let k = 0; k < 9; k++) $('cells').insertAdjacentHTML('beforeend', `<div class="cell" style="left:${60 + k * 118}px"></div>`)
+gsap.utils.toArray('#cells .cell').forEach((c, k) => {
+  const at = beat(22.5) + HFKit.rand(k, 3) * 0.16
+  tl.fromTo(c, { y: -2700, z: 120 }, { y: 0, z: 120, duration: 0.3, ease: 'power3.in' }, at)
+  tl.to(c, { y: -26, duration: 0.09, ease: 'power2.out' }, at + 0.3)
+  tl.to(c, { y: 0, duration: 0.12, ease: 'power2.in' }, at + 0.39)
+})
+tl.to('#cells', { opacity: 0.0, duration: beat(0.3), ease: 'power2.in' }, beat(23.7))
+
+// ════ 06 LIGHT PLANE: CAMERA FOLLOWS THE WRITE HEAD · b24–31 ═══════════════════════
+gsap.set('#tilt6', { rotationX: 9, rotationY: -16 })
+tl.to('#tilt6', { rotationX: 4, rotationY: -4, duration: beat(7), ease: 'none' }, beat(24))
+// the camera (#write, origin 0 0) frames each new word as it lands: tight, then a whip on the beat
+const frame = (cx, cy, s) => ({ x: 540 - cx * s, y: 960 - cy * s, scale: s })
+gsap.set('#write', frame(300, 730, 1.55))
+HFKit.chars(tl, $('lMake'), beat(24), { duration: 0.34, stagger: 0.05, from: { y: 110, x: 50, rotate: -30, opacity: 0 }, ease: 'back.out(1.7)' })
+// caret → block → label: a thin black bar grows into a square, then into the label "anything" rises inside
+tl.fromTo('#lBox', { scaleX: 0.016, opacity: 0 }, { scaleX: 0.016, opacity: 1, duration: 0.01 }, beat(25) - 0.14)
+tl.to('#write', { ...frame(520, 860, 1.25), duration: 0.2, ease: 'power3.inOut' }, beat(25) - 0.14)
+tl.to('#lBox', { scaleX: 0.28, duration: 0.12, ease: 'expo.out' }, beat(25))
+tl.to('#lBox', { scaleX: 1, duration: 0.24, ease: 'expo.out' }, beat(25.5))
+tl.fromTo('#lAny', { yPercent: 110 }, { yPercent: 0, duration: 0.3, ease: 'expo.out' }, beat(25.5))      // rises inside the box's own mask
+// "you" slams in from the right in the accent, the camera whips with it
+tl.to('#write', { ...frame(640, 980, 1.05), duration: 0.18, ease: 'power3.inOut' }, beat(26.5) - 0.14)
+tl.fromTo('#lYou', { x: 760, scaleX: 1.8 }, { x: 0, scaleX: 1, duration: 0.22, ease: 'expo.out' }, beat(26.5) - 0.04)
+HFKit.chars(tl, $('lImg'), beat(27.25), { duration: 0.3, stagger: 0.035, mask: true, from: { y: 200 } })
+tl.to('#write', { ...frame(540, 960, 0.86), duration: 0.3, ease: 'power3.inOut' }, beat(27.25))
+// pull back: the lit plane narrows to an ellipse and the stack whips off as the drum turns in
+tl.to('#write', { x: '-=1500', duration: 0.24, ease: 'expo.in' }, beat(28.25) - 0.24)
+tl.fromTo('#gLight', { clipPath: 'ellipse(110% 110% at 50% 50%)' }, { clipPath: 'ellipse(56% 13% at 50% 50%)', duration: 0.36, ease: 'expo.out' }, beat(28.25) - 0.1)
+const DRUM = 'in one app · in one app ·'.split('')
+DRUM.forEach((c) => $('drum').insertAdjacentHTML('beforeend', `<div class="dl">${c === ' ' ? '&nbsp;' : c}</div>`))
+const dls = gsap.utils.toArray('#drum .dl'), RD = 760, STEP = 7.2
+dls.forEach((l, i) => { const th = i * STEP, rad = th * Math.PI / 180; gsap.set(l, { x: RD * Math.sin(rad), z: RD * Math.cos(rad), rotationY: th }) })
+gsap.set('#drum', { z: -RD })
+tl.fromTo('#drum', { rotationY: 40 }, { rotationY: -(dls.length * STEP) + 10, duration: beat(2.6), ease: 'power1.inOut' }, beat(28.25) - 0.15)
+tl.set('#drumWrap', { opacity: 0 }, 0)
+tl.set('#drumWrap', { opacity: 1 }, beat(28.25) - 0.15)
+// the iris closes on the ellipse and takes us to black on b31
+tl.to('#gLight', { clipPath: 'ellipse(0% 0% at 50% 50%)', duration: beat(1.4), ease: 'expo.in' }, beat(29.6))
+tl.to('#drumWrap', { scale: 0.6, opacity: 0, duration: beat(1.2), ease: 'expo.in' }, beat(29.8))
+
+// ════ 07 RACK FOCUS LOGO · b31–35 ═════════════════════════════════════════════════
+// Two copies: a pre-blurred one (static CSS blur, never tweened) and a sharp one. Focus = crossfade + settle in scale.
+tl.fromTo('#logoSoft', { opacity: 0, scale: 1.14 }, { opacity: 1, scale: 1.0, duration: 0.5, ease: 'power2.out' }, beat(31))
+tl.fromTo('#logoSharp', { opacity: 0, scale: 1.06 }, { opacity: 1, scale: 1.0, duration: 0.55, ease: 'power2.inOut' }, beat(31) + 0.35)
+tl.to('#logoSoft', { opacity: 0.25, duration: 0.55, ease: 'power2.inOut' }, beat(31) + 0.35)                    // a little halo stays
+tl.fromTo('#bloom', { opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1.05, duration: beat(4), ease: 'power1.out' }, beat(31))
+tl.to(['#logoSharp', '#logoSoft'], { scale: 1.03, duration: S - beat(31) - 0.9, ease: 'none' }, beat(31) + 0.9)   // hold drift
+
+window.__timelines['main'] = tl
+</script>
+</body>
+</html>

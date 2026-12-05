@@ -14,6 +14,7 @@ Measured from the reference videos (`marketing/inspiration/`, frames in `frames/
 - Reel A (`full.mp4`) changes scene on beats **12, 16, 20, 24, 28**, one change per bar, exact to the frame. Inside a bar, each new element lands on a beat.
 - Reel B (`full (2).mp4`) cuts on beats **4, 12, 16, 24**, then the type run accelerates to half-beats: **24, 24.5, 25, 25.5, 26, 27**. The lockup lands on **28** and holds the remaining ~2s.
 - The music video (~144 BPM) cuts about once a bar (~1.67s) through verses, every 2 beats (0.83s) in pre-choruses, and on half-beats (~0.2s) in fills. That's about 80 cuts in 141s.
+- The device fly-through (`full (5).mp4`, 15.5s, rap vocal) has only **3 hard cuts** (4.3, 6.47, 9.27s). They fall on vocal hits, not bar lines. Lyric words land every 0.25–0.45s on their syllables, and the logo holds 2s in silence. In a lyric piece, a word's start time from the transcript *is* its grid.
 
 **Rules:**
 - Big changes go on bar lines. Element entrances go on beats. Accents and stutters go on half-beats.
@@ -28,11 +29,13 @@ The references almost never crossfade. Each idea becomes the next one:
 - the logo's period is the same red dot that opened the piece (bookend)
 - the UI loop is one black shape for 14s: button → spinner → check → pill → card → slider → toggle → segmented control → chart card → command palette → toast → button
 
+The device fly-through carries one object the same way: profile badge → hologram tile rising out of it → glass cube (a hard cut at the same size) → logo tile. Between UI areas, the **camera travels** (dive, skim, whip, orbit) instead of cutting.
+
 When a real change is needed, it's a **hard cut on a beat**, usually with a full background colour swap. Allowed transitions, in order of preference:
 1. **Morph.** The hero changes shape, size or role.
 2. **Match cut.** The same position, size or colour on both sides of the cut.
 3. **Hard cut on a beat** with a colour-card swap.
-4. **Whip.** A fast move, 0.12–0.2s, with motion blur, that carries into the next layout.
+4. **Whip.** A fast move, 0.12–0.2s, with motion blur, that carries into the next layout. In 3D it's a camera whip across a surface (0.3–0.4s, expo.inOut, a 5–9° Z-roll), or a whip-zoom into an object that the next shot opens on at the same size.
 5. **Iris or wipe** from the hero's position.
 
 Never a plain crossfade between ideas. Opacity fades are only for small secondary elements.
@@ -109,6 +112,7 @@ Pick 3–5 colours with roles (ground, ink, one or two accents) and cut between 
 | Reel | ink #0f0f11 · paper #f2efe7 · red #f04b3a · ultramarine #302ff7 · mustard #efc743 · acid lime #e3ff46 (one shot only) | full.mp4, full (2).mp4 |
 | UI | ground #ebece7 · surface #ffffff · ink #000000 · one gradient art tile (orange → magenta → violet) | full (3).mp4 |
 | Riso | paper #dfded7 · navy #4d557b · hot pink #e3409e · orange #df7449 · mustard · teal | full (1).mp4 |
+| Device | navy void with a cobalt glow · grey lit plane #eef0f2→#2b2e33 with grey type · neon red / yellow / blue on black (approximate) | full (5).mp4 |
 
 - Type on a colour card is ink (#0f0f11) or paper. Never a third colour on top of a saturated ground.
 - The accent shows up small somewhere on every frame (a dot, a tick, a period), even on black frames.

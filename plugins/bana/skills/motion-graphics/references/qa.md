@@ -60,6 +60,9 @@ ffmpeg -i seam_1.png -i seam_2.png -lavfi "[0][1]blend=all_mode=difference,signa
 | slam looks soft | shorter (0.18s) and longer travel (≥ 40% of the width), with `motion_blur: true` |
 | frame feels empty | add a readout tied to the hero, a hairline rule, a corner label, or satellites (§8) |
 | everything lands at once | stagger 30–60ms, and put the next element on the next beat |
+| 3D: the screen reads small, the surface never fills the frame | dolly `#cam` closer (z ≈ 0.4–0.5 × perspective) and tilt 45–58° (recipes §23) |
+| 3D: an element flips or vanishes mid-move | its cam z + own z went past the perspective; cap the whip-zoom at about 0.8 × perspective |
+| 3D: something peeks in before its entrance | start it farther out; perspective pulls off-frame starts into view (recipes, 3D gotchas) |
 | sticky, mechanical motion | swap power2 for expo.out on entrances, add back.out(1.4–1.8) on one element per beat, and add 2–3 frames of anticipation before big moves |
 
 ## Rendering outside Bana (drafts, free)

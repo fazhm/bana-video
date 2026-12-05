@@ -4,6 +4,7 @@ Every snippet here comes from a complete, rendered example in `../examples/`:
 - `kinetic-reel.html`: 15s, 128 BPM. §1–§12, §20, §21.
 - `ui-morph-loop.html`: 12s seamless loop. §13–§15.
 - `data-callouts.html`: 10s, 144 BPM, riso. §16–§19.
+- `device-flythrough.html`: 15s, 9:16, 140 BPM, a 3D device and lyric type. §22–§30.
 
 Start from the example closest to the job, not a blank page. The examples follow Bana's HyperFrames rules, the same ones the in-app writer is held to:
 - one paused `tl`, every tween at an explicit time
@@ -22,6 +23,17 @@ Start from the example closest to the job, not a blank page. The examples follow
 - **Seamless loops:** an element that a tween has touched sits on its own GPU layer, so its text anti-aliases a hair differently from frame 0. `gsap.set` the looping elements to their resting transform with `force3D: true` at build time, then check the seam (qa.md, "Loop").
 - **Render time** with `motion_blur: true` (8 sub-frames) is about 17s per second of 1080p on this machine. 15s takes about 4 minutes. Without blur it's about 5× faster. Draft without blur, then do the final with it.
 - Clips that start on a bar line must have `data-start` equal to `beat(n)` written as a decimal (1.875, not 1.88). Round only at the 4th decimal.
+
+### 3D gotchas (from `device-flythrough.html`)
+
+- **`overflow: hidden` flattens `preserve-3d`.** Only a leaf may clip, such as the phone's `#screen`. Anything that must stand off the glass (lifted cards, rings, the hologram tile) is a sibling of the screen inside the `preserve-3d` phone, positioned in phone coordinates (screen coordinates plus the bezel inset).
+- **GSAP writes `translate3d → rotate → scale`,** so a translate on a rotated element moves in the parent's frame. Nest the rig to get the moves you mean: `#cam` (rotationX/Y/Z, z) > `#pan` (x, y). Moving `#pan` slides along the tilted screen, the way a camera skims a surface. To centre a point P of the phone (relative to its centre), set `#pan` to −P.
+- **Keep everything in front of the lens.** For every element, `#cam` z plus the element's own z plus its offset from rotation must stay under the perspective (1500px), or it flips and vanishes. A whip-zoom ends at about 0.8 × perspective.
+- **Billboards counter-rotate.** A tile that must face the lens while the camera is tilted by θ gets `rotationX: -θ`, with `transform-origin: 50% 100%` so it stands up from the surface. Tween it with the camera's tilt.
+- **`HFKit.maskReveal` doesn't clip an absolutely positioned element:** its containing block is the positioned ancestor, not the inline mask. Give it a mask box of your own (`overflow: hidden`, the word's size) and tween `yPercent` inside it (§28).
+- **Off-frame starts under a 3D tilt** must be farther off than flat maths suggests. Perspective pulls them into view, as with bars at `y: -2100` peeking in at the top. Check frame 0 of each chapter.
+- **8 sub-frames step on very fast 3D whips.** When the camera is close (cam z ≈ 0.5 × perspective), a `#pan` whip of 400px in 0.38s moves the picture ~200px a frame at its peak, and the blur shows as stacked copies (`device-flythrough` at 2.5s). For one continuous smear, keep the peak under ~120px a frame: a shorter `#pan` distance, a 0.45–0.5s whip, or a bigger `rotationZ` roll doing part of the move.
+- **Don't fake defocus by tweening `filter`.** Use two copies, one with a static CSS `filter: blur()`, and crossfade them (§30).
 
 ## §1 Page skeleton and beat grid
 
@@ -266,3 +278,150 @@ One clip per word, each `B/2` long, each with its own ground and its own entranc
 ```
 
 Each entrance must finish within about 0.15s, so the word is readable for the rest of its half-beat.
+
+## §22 The device rig (lens, camera, pan, phone with thickness)
+
+```html
+<div id="view">                                   <!-- perspective: 1500px; perspective-origin: 50% 46% -->
+  <div id="cam" class="p3"><div id="pan" class="p3"> <!-- both: absolute, left/top 50%, 0×0 -->
+    <div id="phone" class="p3">                     <!-- 500×1020, left -250, top -510 -->
+      <div id="slabs" class="p3"></div>             <!-- 7 rounded planes at z -2…-14: the metal edge -->
+      <div id="back">…</div>                        <!-- backface-visibility: hidden, rotated to face behind -->
+      <div id="front"><div id="screen">…UI or <img> capture…</div></div>  <!-- only #screen clips -->
+      <div id="lifts" class="p3">…</div>            <!-- cards that lift off the glass, phone coordinates -->
+      <div id="holo" class="p3">…rings + tile…</div>
+    </div>
+  </div></div>
+</div>
+```
+
+```js
+for (let k = 0; k < 7; k++) { const d = document.createElement('div'); d.className = 'slab'; $('slabs').appendChild(d); gsap.set(d, { z: -2 * (k + 1) }) }
+gsap.set('#front', { z: 0.5 }); gsap.set('#back', { z: -16, rotationY: 180 })
+```
+
+The slabs carry a metal gradient (`linear-gradient(90deg, #4b5058, #b9bec6 45%, #6b7078 70%, #3a3e45)`), so the edge reads as a bevel when the phone turns. Give the back a camera bump and a small mark: it flashes past during the spin.
+
+## §23 Tumble in, then dive and skim
+
+```js
+// one spin, fast first, so the back smears past; then a small overshoot, then a push (never a still hold)
+tl.fromTo('#phone', { rotationY: -400, rotationZ: -38, rotationX: 24, scale: 0.28, y: 160 },
+  { rotationY: 0, rotationZ: 0, rotationX: 0, scale: 1, y: 0, duration: beat(3), ease: 'power3.out' }, 0)
+tl.to('#cam', { z: 160, duration: beat(2.6), ease: 'power1.inOut' }, beat(1.4))
+// dive: tilt back, dolly close (z ≈ 0.43 × perspective) and slide to the first area
+const GRID = { x: 0, y: -235 }, HLROW = { x: 140, y: 110 }, AVATAR = { x: 154, y: 376 }   // −(point relative to phone centre)
+tl.to('#cam', { rotationX: 50, z: 640, y: 60, duration: beat(1.6), ease: 'power3.inOut' }, beat(4))
+tl.to('#pan', { ...GRID, duration: beat(1.6), ease: 'power3.inOut' }, beat(4))
+// whip (0.38s expo.inOut + a dutch roll) → skim (power1.inOut) → whip → slow orbit
+tl.to('#pan', { ...HLROW, duration: 0.38, ease: 'expo.inOut' }, beat(6) - 0.2)
+tl.to('#cam', { z: 760, rotationZ: -9, duration: 0.38, ease: 'expo.inOut' }, beat(6) - 0.2)
+tl.to('#pan', { x: -40, duration: beat(1.9), ease: 'power1.inOut' }, beat(6) + 0.18)
+tl.to('#pan', { ...AVATAR, duration: 0.36, ease: 'expo.inOut' }, beat(8) - 0.18)
+tl.to('#cam', { rotationY: -16, z: 740, rotationZ: 0, duration: beat(4) - 0.18, ease: 'power1.inOut' }, beat(8) + 0.18)
+```
+
+A light sheen (a 260px white-to-transparent band inside `#screen`) sweeps across the glass during the spin.
+
+## §24 Cards lift off the screen
+
+A lifted card is a copy of a tile placed exactly over it in phone coordinates (screen position + 12px bezel), hidden until it lifts:
+
+```js
+;['#lift0', '#lift1', '#lift2', '#badge'].forEach((id, k) => {
+  tl.set(id, { opacity: 1 }, beat(4.6) + k * 0.07)
+  tl.fromTo(id, { z: 0, rotationX: 0 }, { z: [40, 70, 55, 110][k], rotationX: -[14, 20, 16, 26][k],
+    duration: 0.5, ease: 'back.out(1.5)', immediateRender: false }, beat(4.6) + k * 0.07)
+})
+```
+
+`.lift { transform-origin: 50% 100%; backface-visibility: hidden; box-shadow: 0 30px 50px rgba(0,0,0,.55) }`. The negative rotationX stands each card up toward a camera tilted back. Different heights give parallax as the camera skims. With a real capture, the card is an `<img>` of the same screenshot with `object-fit: none; object-position: -{x}px -{y}px`.
+
+## §25 Hologram rise (rings stack, the tile materialises and stands up)
+
+```js
+gsap.utils.toArray('#holo .ring').forEach((r, k) => tl.fromTo(r, { z: 0, scale: 0.7, opacity: 0 },
+  { z: [16, 40, 68, 100][k], scale: 1, opacity: [0.95, 0.75, 0.55, 0.35][k], duration: 0.5, ease: 'expo.out' }, beat(12 + k * 0.25)))
+tl.fromTo('#holoTile', { z: 0, scale: 0.55, rotationX: -56 }, { z: 150, scale: 1, rotationX: -56, duration: beat(1.5), ease: 'back.out(1.3)' }, beat(13))
+;[[0, 0.35], [2, 0.08], [4, 0.7], [6, 0.3], [8, 1]].forEach(([f, o]) => tl.set('#holoTile', { opacity: o }, beat(13) + f / 30))  // flicker on
+tl.to('#cam', { rotationX: 20, rotationY: -6, z: 700, duration: beat(2.2), ease: 'power2.inOut' }, beat(13.4))   // tilt up to meet it…
+tl.to('#holoTile', { rotationX: -20, duration: beat(2.2), ease: 'power2.inOut' }, beat(13.4))                     // …while it keeps facing the lens
+tl.to('#cam', { z: 1220, duration: beat(0.6), ease: 'expo.in' }, beat(15.4))                                      // whip-zoom; hard cut on b16
+```
+
+`#holo` sits on the badge's centre in phone coordinates. Rings are bordered circles with an outer and an inset glow. The tile is the `.glass` style (a translucent gradient, a 2px light rim, inner and outer glow) with the mark inside. Before the rings, fade up a radial glow behind the badge on the screen itself.
+
+## §26 Glass cube with an orbiting letter ring (match cut from the tile)
+
+```js
+;[[0, 0], [90, 0], [180, 0], [-90, 0], [0, 90], [0, -90]].forEach(([ry, rx], i) => gsap.set(faces[i], { rotationY: ry, rotationX: rx, z: 150 }))
+tl.fromTo('#cubeWrap', { scale: 2.3 }, { scale: 1, duration: beat(1.2), ease: 'expo.out' }, beat(16))   // starts at the size the tile was cut at
+// the ring: one clock paints every letter (fly in from far, spin, depth fade, collapse) as a pure function of t
+const paintRing = (t) => {
+  const u = t - T4, c = clamp((t - TC) / beat(0.8)), ec = c * c * c
+  rls.forEach((l, i) => {
+    const d = clamp((u - i * 0.014) / 0.55), R = (980 - 640 * out4(d)) * (1 - ec)
+    const th = i * (360 / rls.length) + u * 100 + ec * 240, rad = th * Math.PI / 180
+    gsap.set(l, { x: R * Math.sin(rad), z: R * Math.cos(rad), rotationY: th, opacity: d * (0.22 + 0.78 * (Math.cos(rad) + 1) / 2) * (1 - ec) })
+  })
+}
+tl.to(ringClock, { t: beat(20), duration: beat(4), ease: 'none', onUpdate: () => paintRing(ringClock.t) }, T4)
+```
+
+The ring lives inside `#cubeWrap` (tilted `rotationX: 12`), so 3D sorting passes the back letters behind the cube. Add a giant outlined ghost word (`-webkit-text-stroke: 2px rgba(accent, .12)`, transparent fill) drifting on x behind it.
+
+## §27 Neon letter swap, the stacked line, props that act out the word
+
+```js
+const A = HFKit.chars(tl, $('nA'), beat(20) - 0.04, { duration: 0.32, stagger: 0.04, from: { y: -120, x: 60, rotate: -24, opacity: 0 }, ease: 'back.out(1.7)' })
+const NB = HFKit.split($('nB'), false); gsap.set(NB, { opacity: 0 })
+tl.to(A, { rotationX: 90, y: -50, opacity: 0, duration: 0.16, stagger: 0.035, ease: 'power3.in' }, beat(21) - 0.1)       // old letters flip away…
+tl.fromTo(NB, { rotationX: -90, y: 50, opacity: 0 }, { rotationX: 0, y: 0, opacity: 1, duration: 0.24, stagger: 0.035,
+  ease: 'back.out(1.6)', immediateRender: false }, beat(21) - 0.02)                                                     // …as the new ones flip in
+tl.fromTo('#nC', { x: 700, scaleX: 1.7, opacity: 0 }, { x: 0, scaleX: 1, opacity: 1, duration: 0.24, ease: 'expo.out' }, beat(21.75) - 0.06)
+// bars fall in front, staggered by a seeded amount, each with a small bounce
+tl.fromTo(c, { y: -2700, z: 120 }, { y: 0, z: 120, duration: 0.3, ease: 'power3.in' }, at)
+tl.to(c, { y: -26, duration: 0.09, ease: 'power2.out' }, at + 0.3); tl.to(c, { y: 0, duration: 0.12, ease: 'power2.in' }, at + 0.39)
+```
+
+Both words sit in the same place (`.nline`, absolute, centred, `perspective: 700px` so a letter's rotationX reads). The neon glow is two static text-shadows in the word's colour. The second line overlaps the first (top 170px under a 190px line): tight stacking is the look. The whole plane (`#tilt5`) turns slowly on X and Y for the chapter.
+
+## §28 Camera that follows the write head, and caret → block → label
+
+```js
+const frame = (cx, cy, s) => ({ x: 540 - cx * s, y: 960 - cy * s, scale: s })   // #write: 1080×1920, transform-origin 0 0
+gsap.set('#write', frame(300, 730, 1.55))                                         // tight on the first word
+HFKit.chars(tl, $('lMake'), beat(24), { duration: 0.34, stagger: 0.05, from: { y: 110, x: 50, rotate: -30, opacity: 0 }, ease: 'back.out(1.7)' })
+tl.fromTo('#lBox', { scaleX: 0.016, opacity: 0 }, { scaleX: 0.016, opacity: 1, duration: 0.01 }, beat(25) - 0.14)  // a caret-thin bar
+tl.to('#write', { ...frame(520, 860, 1.25), duration: 0.2, ease: 'power3.inOut' }, beat(25) - 0.14)               // the camera follows
+tl.to('#lBox', { scaleX: 0.28, duration: 0.12, ease: 'expo.out' }, beat(25))                                      // → a square
+tl.to('#lBox', { scaleX: 1, duration: 0.24, ease: 'expo.out' }, beat(25.5))                                       // → the label
+tl.fromTo('#lAny', { yPercent: 110 }, { yPercent: 0, duration: 0.3, ease: 'expo.out' }, beat(25.5))               // rises inside #anyMask
+tl.fromTo('#lYou', { x: 760, scaleX: 1.8 }, { x: 0, scaleX: 1, duration: 0.22, ease: 'expo.out' }, beat(26.5) - 0.04)
+```
+
+The words are absolute in `#write` at staggered indents, placed where the eye goes next. The plane `#tilt6` is tilted (`rotationX: 9, rotationY: -16`) and drifts flatter over the chapter. The ground is a lit radial (`#eef0f2` → `#2b2e33`), and the type is grey with a soft drop shadow, with one accent word. For a song, replace the beats with word start times from the transcript.
+
+## §29 Drum pull-back with an ellipse spotlight, then an iris close
+
+```js
+tl.to('#write', { x: '-=1500', duration: 0.24, ease: 'expo.in' }, beat(28.25) - 0.24)                        // the stack whips off
+tl.fromTo('#gLight', { clipPath: 'ellipse(110% 110% at 50% 50%)' }, { clipPath: 'ellipse(56% 13% at 50% 50%)', duration: 0.36, ease: 'expo.out' }, beat(28.25) - 0.1)
+dls.forEach((l, i) => { const th = i * STEP, rad = th * Math.PI / 180; gsap.set(l, { x: RD * Math.sin(rad), z: RD * Math.cos(rad), rotationY: th }) })
+gsap.set('#drum', { z: -RD })                                                                               // front of the drum at z 0
+tl.fromTo('#drum', { rotationY: 40 }, { rotationY: -(dls.length * STEP) + 10, duration: beat(2.6), ease: 'power1.inOut' }, beat(28.25) - 0.15)
+tl.to('#gLight', { clipPath: 'ellipse(0% 0% at 50% 50%)', duration: beat(1.4), ease: 'expo.in' }, beat(29.6))   // iris close to black
+```
+
+The drum letters (`.dl`, `backface-visibility: hidden`) sit on a cylinder of radius 760 at 7.2° each and read left to right as it turns. A black fill under the lit ground makes the area outside the ellipse true black.
+
+## §30 Rack-focus logo and the silent hold
+
+```js
+tl.fromTo('#logoSoft', { opacity: 0, scale: 1.14 }, { opacity: 1, scale: 1.0, duration: 0.5, ease: 'power2.out' }, beat(31))           // static filter: blur(26px)
+tl.fromTo('#logoSharp', { opacity: 0, scale: 1.06 }, { opacity: 1, scale: 1.0, duration: 0.55, ease: 'power2.inOut' }, beat(31) + 0.35)
+tl.to('#logoSoft', { opacity: 0.25, duration: 0.55, ease: 'power2.inOut' }, beat(31) + 0.35)                                            // keep a halo
+tl.to(['#logoSharp', '#logoSoft'], { scale: 1.03, duration: S - beat(31) - 0.9, ease: 'none' }, beat(31) + 0.9)                          // hold drift
+```
+
+The two lockups are identical; only one has a CSS blur. Add a radial bloom behind them that grows over the hold. Hold for at least 1.5s, and end the music before the logo if you control it.
